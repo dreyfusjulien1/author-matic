@@ -1,5 +1,5 @@
 import type { Interest, Profile, Support } from "./types.ts";
-import { fullName } from "./names.ts";
+import { fullName, norm } from "./names.ts";
 
 /** Rubriques 2 à 13 du formulaire ICMJE. La rubrique 1 (soutien au manuscrit) est propre à chaque étude. */
 export const CATEGORIES: { id: number; short: string; fr: string; full: string }[] = [
@@ -80,4 +80,45 @@ export const commentOf = (i: Interest) => [RECIPIENT[i.recipient], i.comment].fi
 export function icmjeRows(item: number, p: Profile, support: Support[]): [string, string][] {
   if (item === 1) return support.map((s) => [s.entity, s.comment]);
   return p.interests.filter((i) => i.category === item).map((i) => [i.entity, commentOf(i)]);
+}
+
+/* Saisie : des types et des entreprises, dans le sens que l'on veut, puis « Ajouter ». */
+
+/** Ce qui est en cours de saisie. `null` : la valeur diffère d'un lien à l'autre et n'est pas touchée. `replaces` : liens que l'on modifie. */
+export type Draft = { types: number[]; companies: string[]; text: string; recipient: Interest["recipient"] | null; comment: string | null; replaces: Interest[] };
+export const NO_DRAFT: Draft = { types: [], companies: [], text: "", recipient: "", comment: "", replaces: [] };
+
+/** « Abbott, Medtronic; Trajectory, Inc. » : plusieurs entreprises en une fois, sans couper « , Inc. ». */
+export const splitCompanies = (s: string) =>
+  s.split(/[;\n]|,(?!\s*(?:inc|llc|ltd|co|corp|gmbh|ag|sa|srl|spa|bv)\b)/i).map((x) => x.trim().replace(/\s+/g, " ")).filter(Boolean);
+
+/** Valeur commune à tous ces liens, ou null si elle varie. */
+export const common = <K extends "recipient" | "comment">(rows: Interest[], key: K): Interest[K] | null =>
+  rows.every((r) => r[key] === rows[0][key]) ? rows[0]?.[key] ?? null : null;
+
+/** Ajoute des noms sans doublon, avec l'orthographe déjà utilisée. */
+export function addNames(list: string[], names: string[], rows: Interest[], known: string[]): string[] {
+  const out = [...list];
+  for (const n of names) {
+    const same = (x: string) => norm(x) === norm(n);
+    if (!out.some(same)) out.push(rows.find((r) => same(r.entity))?.entity ?? known.find(same) ?? n);
+  }
+  return out;
+}
+
+/** Range la saisie en cours dans la liste. `missing` dit ce qui manque ; la liste reste alors inchangée. */
+export function settle(rows: Interest[], d: Draft, known: string[] = []): { rows: Interest[]; missing: "" | "type" | "company" } {
+  const names = addNames(d.companies, splitCompanies(d.text), rows, known);
+  if (!names.length && !d.types.length && !d.replaces.length) return { rows, missing: "" };
+  if (!names.length || !d.types.length) return { rows, missing: names.length ? "type" : "company" };
+  const find = (list: Interest[], category: number, entity: string) => list.find((r) => r.category === category && norm(r.entity) === norm(entity));
+  const out = rows.filter((r) => !d.replaces.includes(r)), fresh: Interest[] = [];
+  for (const entity of names) for (const category of d.types) {
+    const old = find(d.replaces, category, entity), there = find(out, category, entity), comment = d.comment?.trim();
+    if (there) out[out.indexOf(there)] = { ...there, recipient: d.recipient || there.recipient, comment: comment || there.comment };
+    else fresh.push({ entity, category, recipient: d.recipient ?? old?.recipient ?? "", comment: comment ?? old?.comment ?? "" });
+  }
+  const at = d.replaces.length ? rows.indexOf(d.replaces[0]) : out.length;
+  out.splice(at, 0, ...fresh);
+  return { rows: out, missing: "" };
 }

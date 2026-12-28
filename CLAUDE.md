@@ -28,3 +28,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - 2026-12-28 : adaptation à Neon, deux comptes administrateur, transfert et synchronisation préparés. Mise en ligne pas encore faite.
 - 2026-12-28 : code envoyé sur le dépôt public de Julien, envoi automatique actif. Prochaine étape : relier Vercel et Neon (`MISE-EN-LIGNE.md`, étape 5).
 - 2026-12-28 : site en ligne, données transférées sur Neon. Les données des ordinateurs ne servent plus.
+- 2026-12-28 : saisie des liens d'intérêt refaite (`components/Disclosures.tsx`) : un seul cadre, en partant du type de lien ou de l'entreprise, puis « Ajouter à la liste ». Suggestions dès la première lettre (`lib/companies.ts`). Essai avant publication : copie dans `data/apercu`, jamais envoyée.

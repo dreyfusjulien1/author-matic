@@ -1,3 +1,4 @@
+import { withCardiology } from "./companies.ts";
 import type { Entry } from "@/components/Directory.tsx";
 import { byLastName, countries, fold, freshness, issuesOf, kindsOf, norm, validEmails } from "./names.ts";
 import type { Center } from "./types.ts";
@@ -15,7 +16,7 @@ export async function loadDirectory() {
   }));
   return { entries, studies: Object.fromEntries(studies.map((s) => [s.id, s.title])) };
 }
-export const companyList = async () => [...new Set((await getAuthors()).flatMap((a) => a.interests.map((i) => i.entity)))].sort();
+export const companyList = async () => withCardiology((await getAuthors()).flatMap((a) => a.interests.map((i) => i.entity)));
 
 const most = <T,>(xs: T[]) => [...xs].sort((a, b) => xs.filter((x) => x === b).length - xs.filter((x) => x === a).length)[0];
 /** Centres déjà connus, avec leur pays, leur type et les affiliations déjà utilisées. */

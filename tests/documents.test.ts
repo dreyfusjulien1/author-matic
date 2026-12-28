@@ -1,8 +1,9 @@
+import { CARDIOLOGY, suggest, withCardiology } from "../lib/companies.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
 import { buildByline, buildConflicts } from "../lib/byline.ts";
-import { statementOf } from "../lib/coi.ts";
+import { statementOf, NO_DRAFT, common, settle, splitCompanies } from "../lib/coi.ts";
 import { groupOf, kindsOf, validEmails } from "../lib/names.ts";
 import { buildIcmje } from "../lib/docs/icmje.ts";
 import type { Profile } from "../lib/types.ts";
@@ -51,4 +52,32 @@ test("l'ICMJE n'est signé et daté que si l'auteur a confirmé", async () => {
   const checked = (x: string) => (x.match(/☒/g) ?? []).length;
   // Sans confirmation, ni la certification ni la rubrique 1 (soutien au manuscrit) ne sont cochées.
   assert.equal(checked(yes) - checked(no), 2);
+});
+
+test("saisie des liens : plusieurs types et entreprises, sans doublon ni perte", () => {
+  assert.deepEqual(splitCompanies(" Acme,  Beta; Gamma, Inc. "), ["Acme", "Beta", "Gamma, Inc."]);
+  const acme = link("Acme", 4, "institution"), rows = [acme, link("Beta", 5)];
+  const added = settle(rows, { ...NO_DRAFT, types: [4, 5], companies: ["Acme"], text: "beta" });
+  assert.deepEqual(added.rows.map((r) => `${r.entity} ${r.category} ${r.recipient}`), ["Acme 4 institution", "Beta 5 me", "Acme 5 ", "Beta 4 "]);
+  // Modifier une rubrique dont les précisions diffèrent garde celles de chaque lien.
+  const two = [acme, link("Beta", 4), link("Beta", 5)];
+  const changed = settle(two, { ...NO_DRAFT, types: [4], companies: ["Acme", "Beta", "Delta"], recipient: common(two.slice(0, 2), "recipient"), comment: "", replaces: two.slice(0, 2) });
+  assert.deepEqual(changed.rows.map((r) => `${r.entity} ${r.category} ${r.recipient}`), ["Acme 4 institution", "Beta 4 me", "Delta 4 ", "Beta 5 me"]);
+  assert.equal(settle(rows, { ...NO_DRAFT, types: [4] }).missing, "company");
+  assert.equal(settle(rows, { ...NO_DRAFT, text: "Acme" }).missing, "type");
+  assert.equal(settle(rows, NO_DRAFT).rows, rows);
+});
+
+test("suggestions d'entreprises dès la première lettre", () => {
+  const all = withCardiology(["ABBOTT", "Zeta Labs"]);
+  assert.equal(new Set(CARDIOLOGY).size, CARDIOLOGY.length);
+  assert.ok(all.includes("Abbott") && !all.includes("ABBOTT") && all.includes("Zeta Labs"));
+  // Les noms qui commencent par la lettre passent avant ceux dont un autre mot commence ainsi.
+  const starts = suggest(all, "a").map((c) => c.toLowerCase().startsWith("a"));
+  assert.equal(suggest(all, "a")[0], "Abbott");
+  assert.ok(starts.lastIndexOf(true) < starts.indexOf(false) && suggest(all, "a").includes("AstraZeneca"));
+  assert.equal(suggest(all, "edw")[0], "Edwards Lifesciences");
+  assert.equal(suggest(all, "Abbott")[0], "Abbott");
+  assert.equal(suggest(all, "gore")[0], "W. L. Gore & Associates");
+  assert.deepEqual(suggest(all, " "), []);
 });
