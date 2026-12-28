@@ -69,7 +69,7 @@ test("saisie des liens : plusieurs types et entreprises, sans doublon ni perte",
 });
 
 test("suggestions d'entreprises dès la première lettre", () => {
-  const all = withCardiology(["ABBOTT", "Zeta Labs"]);
+  const all = withCardiology(["ABBOTT", "Zeta Labs", "Edwards (Demo)", "Boston", "Medix"]);
   assert.equal(new Set(CARDIOLOGY).size, CARDIOLOGY.length);
   assert.ok(all.includes("Abbott") && !all.includes("ABBOTT") && all.includes("Zeta Labs"));
   // Les noms qui commencent par la lettre passent avant ceux dont un autre mot commence ainsi.
@@ -77,6 +77,8 @@ test("suggestions d'entreprises dès la première lettre", () => {
   assert.equal(suggest(all, "a")[0], "Abbott");
   assert.ok(starts.lastIndexOf(true) < starts.indexOf(false) && suggest(all, "a").includes("AstraZeneca"));
   assert.equal(suggest(all, "edw")[0], "Edwards Lifesciences");
+  assert.equal(suggest(all, "bos")[0], "Boston Scientific");
+  assert.equal(suggest(all, "med")[0], "Medtronic");
   assert.equal(suggest(all, "Abbott")[0], "Abbott");
   assert.equal(suggest(all, "gore")[0], "W. L. Gore & Associates");
   assert.deepEqual(suggest(all, " "), []);

@@ -11,6 +11,7 @@ Medtronic; Menarini; Merck; Merck KGaA; Meril Life Sciences; MicroPort; MSD; Neo
 P+F Products + Features; Peijia Medical; Penumbra; Pfizer; Philips; PiCardia; Pie Medical Imaging; Polares Medical; Recordati; ReCor Medical; Regeneron; Roche; Roche Diagnostics;
 Samsung Medison; Sanofi; Servier; Shockwave Medical; Siemens Healthineers; Silence Therapeutics; SMT (Sahajanand Medical Technologies); Stryker; Teleflex; Terumo; TOMTEC Imaging Systems; TriCares;
 Ultromics; Us2.ai; V-Wave; Valgen Medtech; VDyne; Venus Medtech; Viatris; Vivasure Medical; W. L. Gore & Associates; ZOLL Medical`.split(";").map((s) => s.trim());
+const MAJOR = new Set(CARDIOLOGY.map(norm));
 
 /** Réunit les deux listes, sans doublon de casse, d'accent ou de ponctuation. */
 export function withCardiology(used: string[]): string[] {
@@ -19,7 +20,8 @@ export function withCardiology(used: string[]): string[] {
   return [...all.values()].sort((a, b) => fold(a).localeCompare(fold(b), "en"));
 }
 
-/** Suggestions pour un début de nom : nom exact, puis ce qui commence ainsi, puis un mot qui commence ainsi ; ailleurs dans le nom à partir de 3 lettres. */
+/** Suggestions pour un début de nom : nom exact, puis ce qui commence ainsi, puis un mot qui commence ainsi ; ailleurs dans le nom à partir de 3 lettres.
+ *  À égalité, les grandes entreprises passent devant : la première suggestion est celle qu'Entrée choisit. */
 export function suggest(companies: string[], typed: string, max = 40): string[] {
   const t = fold(typed.trim());
   if (!t) return [];
@@ -27,5 +29,5 @@ export function suggest(companies: string[], typed: string, max = 40): string[] 
     const f = fold(c);
     return norm(c) === norm(typed) ? 0 : f.startsWith(t) ? 1 : f.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(t)) ? 2 : t.length > 2 && f.includes(t) ? 3 : 9;
   };
-  return companies.map((c) => ({ c, r: rank(c) })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r).slice(0, max).map((x) => x.c);
+  return companies.map((c) => ({ c, r: rank(c) })).filter((x) => x.r < 9).sort((a, b) => a.r - b.r || Number(MAJOR.has(norm(b.c))) - Number(MAJOR.has(norm(a.c)))).slice(0, max).map((x) => x.c);
 }
