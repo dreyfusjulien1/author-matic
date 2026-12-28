@@ -1,0 +1,18 @@
+node_modules/
+.next*/
+.vercel/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+.claude/settings.local.json
+
+# Dépôt PUBLIC : aucune donnée personnelle ne doit y entrer.
+/data/
+*.doc*
+*.xls*
+*.csv
+*.pdf
+*.zip
+*.dump
+*.sql
+!/templates/icmje.docx

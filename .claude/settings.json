@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sync.sh\" debut", "timeout": 60, "statusMessage": "Récupération des dernières modifications…" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/sync.sh\" fin", "timeout": 180, "statusMessage": "Vérification et envoi des modifications…" }] }]
+  }
+}

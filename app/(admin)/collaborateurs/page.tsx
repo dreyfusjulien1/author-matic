@@ -1,0 +1,13 @@
+import Link from "next/link";
+import { loadDirectory } from "@/lib/entries.ts";
+import { Browse, type Preset } from "@/components/Directory.tsx";
+export const metadata = { title: "Collaborateurs" };
+const KEYS = ["country", "kind", "center", "fresh", "coi", "company", "study", "title", "issue"] as const;
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const [data, params] = await Promise.all([loadDirectory(), searchParams]);
+  const preset: Preset = Object.fromEntries(KEYS.filter((k) => params[k]).map((k) => [k, params[k]]));
+  return <>
+    <div className="head"><h1>Collaborateurs</h1><Link className="btn main" href="/collaborateurs/nouveau">Ajouter</Link></div>
+    <Browse key={JSON.stringify(preset)} {...data} preset={preset} />
+  </>;
+}

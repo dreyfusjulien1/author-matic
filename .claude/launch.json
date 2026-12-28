@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "author-matic", "runtimeExecutable": "npm", "runtimeArgs": ["start"], "port": 3210 },
+    { "name": "author-matic-test", "runtimeExecutable": "node", "runtimeArgs": ["scripts/dev-test.mjs"], "port": 3211 }
+  ]
+}

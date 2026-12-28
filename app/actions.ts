@@ -1,0 +1,216 @@
+"use server";
+import { randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { q, tx } from "@/lib/db.ts";
+import { closeSession, hashPassword, matches, newInvite, openSession, redeemInvite, requireAdmin, setupState, tooMany, type Admin } from "@/lib/auth.ts";
+import { baseUrl } from "@/lib/portal.ts";
+import { getSetting, setSetting } from "@/lib/repo.ts";
+import { cleanProfile } from "@/lib/validate.ts";
+import { saveProfile, Stale } from "@/lib/save.ts";
+import { MAIL_BODY, MAIL_SUBJECT } from "@/lib/mail.ts";
+import type { Change, ResponseStatus } from "@/lib/types.ts";
+
+const refresh = () => revalidatePath("/", "layout");
+const newToken = () => randomBytes(12).toString("base64url");
+const MIN = 10;
+
+const text = (form: FormData, key: string) => String(form.get(key) ?? "");
+const mail = (form: FormData) => text(form, "email").trim().toLowerCase();
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const weak = (password: string, again: string) =>
+  password.length < MIN ? `Choisissez au moins ${MIN} caractères.` : password.length > 200 ? "Mot de passe trop long." : password !== again ? "Les deux mots de passe sont différents." : "";
+
+export async function login(_: string, form: FormData): Promise<string> {
+  const email = mail(form), password = text(form, "password").slice(0, 500);
+  const { blocked, clear } = await tooMany(email);
+  if (blocked) return "Trop d’essais. Réessayez dans 15 minutes.";
+  const [a] = await q<Admin>("select * from admins where email=$1", [email]);
+  if (!matches(password, a?.password ?? "") || !a) return "Email ou mot de passe incorrect.";
+  await clear();
+  await q("update admins set last_login=now() where id=$1", [a.id]);
+  await openSession(a);
+  redirect("/");
+}
+/** Premier compte, uniquement sur l'ordinateur. L'ancien mot de passe unique devient celui de ce compte. */
+export async function createFirstAdmin(_: string, form: FormData): Promise<string> {
+  const state = await setupState();
+  if (state !== "first" && state !== "legacy") return "Un compte existe déjà. Rechargez la page.";
+  const name = text(form, "name").trim().slice(0, 100), email = mail(form), password = text(form, "password");
+  if (!name || !EMAIL.test(email)) return "Indiquez votre nom et votre email.";
+  if (state === "legacy") {
+    if (!matches(password, (await getSetting("password")) ?? "")) return "Mot de passe actuel incorrect.";
+  } else {
+    const problem = weak(password, text(form, "again"));
+    if (problem) return problem;
+  }
+  const [a] = await q<Admin>("insert into admins (name, email, password, last_login) values ($1,$2,$3,now()) on conflict (email) do nothing returning *", [name, email, hashPassword(password)]);
+  if (!a) return "Cet email est déjà utilisé.";
+  await q("delete from settings where key='password'");
+  await openSession(a);
+  redirect("/");
+}
+export async function acceptInvite(token: string, _: string, form: FormData): Promise<string> {
+  const password = text(form, "password"), problem = weak(password, text(form, "again"));
+  if (problem) return problem;
+  const a = await redeemInvite(token, password);
+  if (!a) return "Ce lien a expiré ou a déjà servi. Demandez-en un nouveau.";
+  await openSession(a);
+  redirect("/");
+}
+export async function logout() {
+  await closeSession();
+  redirect("/connexion");
+}
+export async function changePassword(_: string, form: FormData): Promise<string> {
+  const me = await requireAdmin(), next = text(form, "next");
+  const { blocked, clear } = await tooMany(me.email);
+  if (blocked) return "Trop d’essais. Réessayez dans 15 minutes.";
+  if (!matches(text(form, "current"), me.password)) return "Mot de passe actuel incorrect.";
+  await clear();
+  const problem = weak(next, text(form, "again"));
+  if (problem) return problem;
+  const [a] = await q<Admin>("update admins set password=$2 where id=$1 returning *", [me.id, hashPassword(next)]);
+  await openSession(a);
+  return "ok";
+}
+
+// --- Administrateurs
+const inviteUrl = async (id: string) => `${await baseUrl()}/invitation/${await newInvite(id)}`;
+export async function inviteAdmin(input: { name: string; email: string }): Promise<{ link?: string; error?: string }> {
+  await requireAdmin();
+  const name = String(input.name).trim().slice(0, 100), email = String(input.email).trim().toLowerCase();
+  if (!name || !EMAIL.test(email)) return { error: "Indiquez un nom et un email valide." };
+  const [a] = await q<{ id: string }>("insert into admins (name, email) values ($1,$2) on conflict (email) do nothing returning id", [name, email]);
+  if (!a) return { error: "Cet email a déjà un accès. Utilisez « Nouveau lien »." };
+  const link = await inviteUrl(a.id);
+  refresh();
+  return { link };
+}
+/** Sert aussi quand l'autre a oublié son mot de passe. */
+export async function renewInvite(id: string): Promise<{ link?: string; error?: string }> {
+  const me = await requireAdmin();
+  if (id === me.id) return { error: "Changez votre propre mot de passe plus bas." };
+  const link = await inviteUrl(id);
+  refresh();
+  return { link };
+}
+export async function removeAdmin(id: string) {
+  const me = await requireAdmin();
+  if (id !== me.id) await q("delete from admins where id=$1", [id]);
+  refresh();
+}
+
+// --- Collaborateurs
+export async function saveAuthor(id: string | null, input: unknown, verified: boolean, seen?: string): Promise<{ id?: string; error?: string }> {
+  const me = await requireAdmin();
+  try {
+    const profile = cleanProfile(input);
+    const key = await tx((t) => saveProfile(t, id, profile, { source: "admin", verified, actor: me.name, seen }));
+    refresh();
+    return { id: key };
+  } catch (e) {
+    if (e instanceof Stale) return { error: "Cette fiche a été modifiée entre-temps. Notez vos changements, puis rechargez la page pour partir de la dernière version." };
+    console.error(e);
+    return { error: "Enregistrement impossible. Vérifiez le nom et les liens d'intérêt." };
+  }
+}
+export async function clearFlag(id: string) {
+  await requireAdmin();
+  await q("update authors set note='', needs_review=false where id=$1", [id]);
+  refresh();
+}
+export async function archiveAuthor(id: string, archived: boolean) {
+  await requireAdmin();
+  await q("update authors set archived=$2 where id=$1", [id, archived]);
+  refresh();
+}
+export async function restoreVersion(changeId: string) {
+  const me = await requireAdmin();
+  const [c] = await q<Change>("select * from changes where id=$1", [changeId]);
+  if (!c?.before) return;
+  await tx((t) => saveProfile(t, c.author_id, c.before!, { source: "admin", verified: false, actor: me.name, summary: "Version précédente rétablie" }));
+  refresh();
+}
+
+// --- Études
+export async function createStudy(title: string, collective: string, ids: string[]): Promise<string> {
+  await requireAdmin();
+  if (!title.trim()) throw new Error("Titre manquant");
+  const id = await tx(async (t) => {
+    const [s] = await q<{ id: string }>(
+      "insert into studies (token, title, collective, mail_subject, mail_body) values ($1,$2,$3,$4,$5) returning id",
+      [newToken(), title.trim(), collective.trim(), MAIL_SUBJECT, MAIL_BODY], t);
+    for (const [i, a] of ids.entries()) await q("insert into study_authors (study_id, author_id, position) values ($1,$2,$3)", [s.id, a, i], t);
+    return s.id;
+  });
+  refresh();
+  return id;
+}
+const FIELDS = ["title", "collective", "journal", "manuscript_number", "state", "mail_subject", "mail_body"] as const;
+export async function updateStudy(id: string, patch: Partial<Record<(typeof FIELDS)[number], string>>) {
+  await requireAdmin();
+  for (const k of FIELDS) {
+    const v = patch[k];
+    if (v === undefined || (k === "title" && !v.trim())) continue;
+    await q(`update studies set ${k}=$2, updated_at=now() where id=$1`, [id, k === "mail_body" ? v : v.trim()]);
+  }
+  refresh();
+}
+export async function deleteStudy(id: string) {
+  await requireAdmin();
+  await q("delete from studies where id=$1", [id]);
+  refresh();
+  redirect("/etudes");
+}
+/** Applique seulement les ajouts et retraits faits à l'écran : ce qu'une autre personne a ajouté entre-temps est gardé. */
+export async function setStudyAuthors(id: string, before: string[], ids: string[]) {
+  await requireAdmin();
+  const keep = new Set(ids), had = new Set(before);
+  await tx(async (t) => {
+    await q("select 1 from studies where id=$1 for update", [id], t);
+    for (const a of before) if (!keep.has(a)) await q("delete from study_authors where study_id=$1 and author_id=$2", [id, a], t);
+    for (const a of ids) if (!had.has(a)) await q(
+      `insert into study_authors (study_id, author_id, position) select $1,$2,coalesce(max(position),-1)+1 from study_authors where study_id=$1
+       on conflict (study_id, author_id) do nothing`, [id, a], t);
+  });
+  refresh();
+}
+export async function reorderAuthors(id: string, ids: string[]) {
+  await requireAdmin();
+  await tx(async (t) => {
+    for (const [i, a] of ids.entries()) await q("update study_authors set position=$3 where study_id=$1 and author_id=$2", [id, a, i], t);
+  });
+  refresh();
+}
+/** Réponse reçue par mail et saisie par l'administrateur : elle ne vaut pas certification ICMJE. */
+export async function setResponse(id: string, authorId: string, status: ResponseStatus) {
+  await requireAdmin();
+  await q(
+    `update study_authors set status=$3, via=case when via='author' and $3='confirmed' then via else 'admin' end,
+     responded_at=case when $3='pending' then null when via='author' and $3='confirmed' then responded_at else now() end
+     where study_id=$1 and author_id=$2`, [id, authorId, status]);
+  if (status === "confirmed") await q("update authors set needs_review=false where id=$1", [authorId]);
+  refresh();
+}
+export async function markSent(id: string) {
+  await requireAdmin();
+  await q("update studies set sent_at=now() where id=$1", [id]);
+  refresh();
+}
+
+// --- Réglages
+export async function savePublicUrl(_: string, form: FormData): Promise<string> {
+  await requireAdmin();
+  const url = String(form.get("url") ?? "").trim().replace(/\/+$/, "");
+  if (url && !/^https?:\/\/[^\s/]+/.test(url)) return "Adresse invalide.";
+  await setSetting("public_url", url);
+  refresh();
+  return "ok";
+}
+export async function renewToken(studyId: string | null) {
+  await requireAdmin();
+  if (studyId) await q("update studies set token=$2 where id=$1", [studyId, newToken()]);
+  else await setSetting("portal_token", newToken());
+  refresh();
+}

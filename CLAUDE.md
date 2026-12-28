@@ -1,0 +1,28 @@
+# Author-matic : mémoire partagée
+
+Lu par Claude à chaque session. Commun à Samuel et Julien, qui parlent français et ne sont pas développeurs : réponses simples, sans jargon.
+Mets à jour le journal en bas après un changement important.
+
+## Le site
+Base de co-auteurs pour des articles multicentriques : collaborateurs, études, lien envoyé aux auteurs, documents générés (ICMJE, page de titre, conflits d'intérêts, annexe, Excel).
+Interface en français pour les administrateurs, page auteur en anglais. Peu de texte, clair, soigné.
+
+- Next.js (App Router), React, TypeScript, CSS simple dans `app/globals.css`.
+- `lib/db.ts` : Neon si `DATABASE_URL` existe (en ligne), sinon Postgres embarqué dans `data/pg`.
+- `lib/schema.ts` : tables. Appliqué automatiquement au démarrage : n'ajouter que des instructions rejouables (`if not exists`), jamais de suppression.
+- `lib/auth.ts` : un compte par administrateur, invitations à usage unique. Le premier compte se crée seulement en local.
+- `lib/docs/` : documents Word et Excel.
+
+## Règles
+- **Le dépôt est public.** Jamais de nom d'auteur, d'email, de document, d'extrait de la base ni de code d'accès dans le code, les tests, ce fichier ou les messages Git. Exemples inventés, en `@example.org`.
+- **Le site est en ligne et utilisé.** Tester avant de finir : ce qui passe les contrôles est publié à la fin de la réponse (`.claude/hooks/sync.sh`). Ne pas contourner ces contrôles.
+- **Ne jamais mettre `DATABASE_URL` sur un ordinateur** : les essais modifieraient les vraies données. L'adresse de Neon ne vit que dans Vercel.
+- L'ICMJE n'est certifié et daté que si l'auteur a confirmé lui-même.
+- Le lien auteur ouvre la fiche complète, déjà remplie et modifiable, sans vérification d'identité (choix de Samuel).
+
+## Essayer une modification
+`npm install`, `npm run demo` (personnes inventées), puis `npm run dev:test` : http://localhost:3211. Contrôles : `npm run typecheck` et `npm test`.
+
+## Journal
+- 2026-12-28 : adaptation à Neon, deux comptes administrateur, transfert et synchronisation préparés. Mise en ligne pas encore faite.
+- 2026-12-28 : code envoyé sur le dépôt public de Julien, envoi automatique actif. Prochaine étape : relier Vercel et Neon (`MISE-EN-LIGNE.md`, étape 5).

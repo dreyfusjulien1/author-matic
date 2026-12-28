@@ -1,0 +1,75 @@
+export const SCHEMA = /* sql */ `
+create table if not exists authors (
+  id uuid primary key default gen_random_uuid(),
+  title text not null default '',
+  first_name text not null default '',
+  last_name text not null,
+  degrees text not null default '',
+  emails text not null default '',
+  country text not null default '',
+  center text not null default '',
+  center_raw text not null default '',
+  group_type smallint check (group_type between 1 and 7),
+  affiliations jsonb not null default '[]',
+  coi text not null default 'unknown' check (coi in ('unknown','none','some')),
+  interests jsonb not null default '[]',
+  coi_statement text not null default '',
+  note text not null default '',
+  needs_review boolean not null default false,
+  archived boolean not null default false,
+  verified_at timestamptz,
+  verified_by text not null default '',
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+create table if not exists studies (
+  id uuid primary key default gen_random_uuid(),
+  token text not null unique,
+  title text not null,
+  collective text not null default '',
+  journal text not null default '',
+  manuscript_number text not null default '',
+  state text not null default 'active' check (state in ('active','done')),
+  mail_subject text not null default '',
+  mail_body text not null default '',
+  sent_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists study_authors (
+  study_id uuid not null references studies(id) on delete cascade,
+  author_id uuid not null references authors(id) on delete cascade,
+  position integer not null,
+  status text not null default 'pending' check (status in ('pending','confirmed','declined','requested')),
+  responded_at timestamptz,
+  via text not null default '',
+  support jsonb not null default '[]',
+  snapshot jsonb,
+  primary key (study_id, author_id)
+);
+create index if not exists study_authors_author on study_authors(author_id);
+create table if not exists changes (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null references authors(id) on delete cascade,
+  at timestamptz not null default now(),
+  source text not null check (source in ('author','admin','import')),
+  summary text not null,
+  before jsonb,
+  after jsonb not null
+);
+create index if not exists changes_author on changes(author_id, at desc);
+create index if not exists changes_at on changes(at desc);
+create table if not exists settings (key text primary key, value text not null);
+create table if not exists admins (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null unique check (email = lower(email)),
+  password text not null default '',
+  invite text not null default '',
+  invite_until timestamptz,
+  last_login timestamptz,
+  created_at timestamptz not null default now()
+);
+create table if not exists attempts (key text primary key, count integer not null, until timestamptz not null);
+alter table changes add column if not exists actor text not null default '';
+`;
