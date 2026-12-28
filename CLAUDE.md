@@ -12,6 +12,7 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - `lib/schema.ts` : tables. Appliqué automatiquement au démarrage : n'ajouter que des instructions rejouables (`if not exists`), jamais de suppression.
 - `lib/auth.ts` : un compte par administrateur, invitations à usage unique. Le premier compte se crée seulement en local.
 - `lib/docs/` : documents Word et Excel.
+- En ligne : https://author-matic.vercel.app (Vercel et Neon sur les comptes de Julien, région Frankfurt). Republié à chaque envoi sur `main`.
 
 ## Règles
 - **Le dépôt est public.** Jamais de nom d'auteur, d'email, de document, d'extrait de la base ni de code d'accès dans le code, les tests, ce fichier ou les messages Git. Exemples inventés, en `@example.org`.
@@ -26,3 +27,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 ## Journal
 - 2026-12-28 : adaptation à Neon, deux comptes administrateur, transfert et synchronisation préparés. Mise en ligne pas encore faite.
 - 2026-12-28 : code envoyé sur le dépôt public de Julien, envoi automatique actif. Prochaine étape : relier Vercel et Neon (`MISE-EN-LIGNE.md`, étape 5).
+- 2026-12-28 : site en ligne, données transférées sur Neon. Les données des ordinateurs ne servent plus.

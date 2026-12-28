@@ -1,5 +1,7 @@
 # Mise en ligne
 
+**Fait le 2026-12-28, étapes 1 à 6.** Reste l'étape 7 (inviter Julien) et l'étape 8 (essai avec un auteur).
+
 Aucun mot de passe ni adresse de base ne doit être envoyé par message ou écrit dans le code.
 
 1. **Samuel** : ouvrir le site sur l'ordinateur et créer son compte (nom, email, mot de passe actuel).
