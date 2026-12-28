@@ -38,6 +38,8 @@ try {
       if (back.length !== rows.length || back.some((r, n) => r !== rows[n])) throw new Error(`Écart après copie dans « ${table} » : tout a été annulé.`);
       console.log(`${table} : ${rows.length} lignes copiées et vérifiées`);
     }
+    // Les liens envoyés aux auteurs utilisent toujours l'adresse principale du site.
+    if (process.env.PUBLIC_URL) await t.query("insert into settings (key, value) values ('public_url',$1) on conflict (key) do update set value=excluded.value", [process.env.PUBLIC_URL]);
   });
   console.log("Transfert terminé. La base de cet ordinateur n'a pas été modifiée.");
 } catch (e) {
