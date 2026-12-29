@@ -7,6 +7,7 @@ import { byLastName, fullName, withDegrees } from "@/lib/names.ts";
 import { fillMail } from "@/lib/mail.ts";
 import { deleteStudy, markSent, renewToken, reorderAuthors, setResponse, updateStudy } from "@/app/actions.ts";
 import { Copy, fmt, Icon } from "./ui.tsx";
+import { PersonalLink } from "./PersonalLink.tsx";
 import { Progress, tally } from "./Status.tsx";
 
 export type StudyRow = { id: string; profile: Profile; status: ResponseStatus; responded_at: string | null; certified: boolean; changedSince: boolean; emails: string[] };
@@ -67,10 +68,13 @@ function Mail({ study, rows, link, isLocal, fill }: { study: Study; rows: StudyR
         <textarea className="input small" rows={6} readOnly aria-label="Adresses" value={mails.join("; ")} />
         <div className="row between"><span className="muted small num">{mails.length} adresses</span><Copy text={mails.join("; ")} label="Copier" /></div>
         {without.length > 0 && <p className="note">Sans email valide : {without.map((r) => fullName(r.profile)).join(", ")}</p>}</section>
-      <section className="card stack"><h2 style={{ margin: 0 }}>Lien des auteurs</h2>
+      <section className="card stack"><div className="stack s"><h2 style={{ margin: 0 }}>Lien des auteurs</h2><p className="muted small">Le même pour tous. Chacun y choisit son nom et reçoit par email un accès à sa seule fiche.</p></div>
         <div className="row"><input className="input grow small" readOnly value={link} aria-label="Lien" onFocus={(e) => e.target.select()} /><Copy text={link} label="Copier" /></div>
         {isLocal && <p className="note">Ce lien ne fonctionne que sur cet ordinateur. Mettez le site en ligne avant de l’envoyer.</p>}
-        <div className="row wrap"><a className="btn s" href={link} target="_blank" rel="noreferrer">Voir la page auteur</a><button className="btn ghost s" disabled={busy} onClick={() => { if (confirm("Changer le lien ? L’ancien cessera de fonctionner.")) start(() => renewToken(study.id)); }}>Changer le lien</button></div></section>
+        <div className="row wrap"><a className="btn s" href={link} target="_blank" rel="noreferrer">Voir la page auteur</a><button className="btn ghost s" disabled={busy} onClick={() => { if (confirm("Changer le lien ? L’ancien cessera de fonctionner.")) start(() => renewToken(study.id)); }}>Changer le lien</button></div>
+        <p className="muted small">Sur la page auteur, choisir un nom envoie vraiment un email à cette personne.</p></section>
+      <section className="card stack"><div className="stack s"><h2 style={{ margin: 0 }}>Un auteur ne reçoit rien ?</h2><p className="muted small">Corrigez son email dans sa fiche, ou envoyez-lui vous-même son lien personnel.</p></div>
+        <PersonalLink studyId={study.id} people={rows.map((r) => ({ id: r.id, name: `${fullName(r.profile)}${r.emails.length ? "" : " (sans email)"}` }))} /></section>
     </div>
     <section className="card c7 stack"><div className="row between"><h2 style={{ margin: 0, fontSize: 16 }}>Message</h2>
       {edit ? <button className="btn main s" disabled={busy} onClick={() => start(async () => { await updateStudy(study.id, { mail_subject: subject, mail_body: body }); setEdit(false); })}>Enregistrer</button> : <span className="row" style={{ gap: 8 }}><button className="btn ghost s" onClick={() => setEdit(true)}>Modifier</button><Copy text={fillMail(subject, fill)} label="Copier l’objet" /><Copy text={fillMail(body, fill)} label="Copier le message" /></span>}</div>

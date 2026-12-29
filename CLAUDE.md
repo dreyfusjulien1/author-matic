@@ -19,8 +19,9 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - **Le site est en ligne et utilisé.** Tester avant de finir : ce qui passe les contrôles est publié à la fin de la réponse (`.claude/hooks/sync.sh`). Ne pas contourner ces contrôles.
 - **Ne jamais mettre `DATABASE_URL` sur un ordinateur** : les essais modifieraient les vraies données. L'adresse de Neon ne vit que dans Vercel.
 - L'ICMJE n'est certifié et daté que si l'auteur a confirmé lui-même.
-- Le lien auteur ouvre la fiche complète, déjà remplie et modifiable, sans vérification d'identité (choix de Samuel).
-- Le lien d'une étude ne montre que les auteurs de cette étude : personne ne peut s'y ajouter ni créer de fiche (choix de Samuel). Seul le lien général (Réglages) donne accès à toute la base.
+- Chaque auteur n'ouvre que sa fiche (choix de Samuel) : il choisit son nom, reçoit par email un lien personnel (30 jours), et son appareil reste reconnu (`lib/access.ts`). L'email part de l'adresse Gmail du site (`lib/send.ts`).
+- `GMAIL_USER` et `GMAIL_APP_PASSWORD` ne vivent que dans Vercel, jamais dans le code ni dans une conversation. Sur un ordinateur, rien ne part : voir http://localhost:3211/emails-essai.
+- Le lien d'une étude ne montre que les auteurs de cette étude : personne ne peut s'y ajouter ni créer de fiche (choix de Samuel). Seul le lien général (Réglages) permet de créer une fiche.
 
 ## Essayer une modification
 `npm install`, `npm run demo` (personnes inventées), puis `npm run dev:test` : http://localhost:3211. Contrôles : `npm run typecheck` et `npm test`.
@@ -31,3 +32,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - 2026-12-28 : site en ligne, données transférées sur Neon. Les données des ordinateurs ne servent plus.
 - 2026-12-28 : saisie des liens d'intérêt refaite (`components/Disclosures.tsx`) : un seul cadre, en partant du type de lien ou de l'entreprise, puis « Ajouter à la liste ». Suggestions dès la première lettre (`lib/companies.ts`). Essai avant publication : copie dans `data/apercu`, jamais envoyée.
 - 2026-12-29 : lien d'une étude réservé à ses auteurs (`studyAuthor` dans `lib/portal.ts`), plus de demande pour rejoindre une étude. Les anciennes demandes restent à accepter ou refuser dans l'étude.
+- 2026-12-29 : liens personnels par email mis en ligne. Un auteur sans email valide : l'administrateur crée son lien dans l'étude, onglet Envoi.

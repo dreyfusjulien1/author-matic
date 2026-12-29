@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { q, tx } from "@/lib/db.ts";
 import { closeSession, hashPassword, matches, newInvite, openSession, redeemInvite, requireAdmin, setupState, tooMany, type Admin } from "@/lib/auth.ts";
-import { baseUrl } from "@/lib/portal.ts";
-import { getSetting, setSetting } from "@/lib/repo.ts";
+import { baseUrl, studyAuthor } from "@/lib/portal.ts";
+import { newLink } from "@/lib/access.ts";
+import { mailState, sendMail } from "@/lib/send.ts";
+import { getAuthor, getSetting, setSetting } from "@/lib/repo.ts";
 import { cleanProfile } from "@/lib/validate.ts";
 import { saveProfile, Stale } from "@/lib/save.ts";
 import { MAIL_BODY, MAIL_SUBJECT } from "@/lib/mail.ts";
@@ -199,7 +201,20 @@ export async function markSent(id: string) {
   refresh();
 }
 
+/** Lien personnel transmis à la main par l'administrateur. */
+export async function createPersonalLink(authorId: string, studyId: string | null): Promise<string | null> {
+  await requireAdmin();
+  const a = await getAuthor(authorId);
+  if (!a || a.archived || (studyId && !(await studyAuthor(studyId, a.id)))) return null;
+  return `${await baseUrl()}/a/${await newLink(a.id, studyId)}`;
+}
+
 // --- Réglages
+export async function sendTestMail(): Promise<string> {
+  const me = await requireAdmin();
+  const ok = await sendMail({ to: [me.email], subject: "Author-matic : essai réussi", text: "L’envoi des emails fonctionne.", html: "<p>L’envoi des emails fonctionne.</p>" });
+  return !ok ? "L’email n’est pas parti. Vérifiez l’adresse Gmail et son mot de passe d’application dans Vercel." : mailState() === "essai" ? "ok-essai" : "ok";
+}
 export async function savePublicUrl(_: string, form: FormData): Promise<string> {
   await requireAdmin();
   const url = String(form.get("url") ?? "").trim().replace(/\/+$/, "");

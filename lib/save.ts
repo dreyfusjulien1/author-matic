@@ -1,5 +1,6 @@
 import { q, type Tx } from "./db.ts";
 import { linksKey } from "./coi.ts";
+import { validEmails } from "./names.ts";
 import { toProfile, type Author, type Profile } from "./types.ts";
 
 const LABELS: [keyof Profile, string][] = [
@@ -52,6 +53,8 @@ export async function saveProfile(
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9::text::jsonb,$10,$11::text::jsonb,$12,$13) returning id`,
       [...values, !!opt.needsReview], t);
   }
+  // Adresse corrigée par l'administrateur : les liens déjà partis à l'ancienne ne doivent plus ouvrir la fiche.
+  if (before && opt.source === "admin" && !eq(validEmails(before.emails), validEmails(next.emails))) await q("delete from author_links where author_id=$1", [key], t);
   if (opt.verified) await q("update authors set verified_at=now(), verified_by=$2, note='' where id=$1", [key, opt.source === "author" ? "author" : opt.actor || "admin"], t);
   if (!before || changed.length || opt.verified) {
     const summary = opt.summary ?? (!before ? "Fiche créée" : changed.length ? `Modifié : ${changed.join(", ")}` : "Confirmé sans changement");

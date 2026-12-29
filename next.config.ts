@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   distDir: process.env.NEXT_DIST ?? ".next",
-  serverExternalPackages: ["@electric-sql/pglite", "exceljs", "pg"],
+  serverExternalPackages: ["@electric-sql/pglite", "exceljs", "nodemailer", "pg"],
   outputFileTracingIncludes: { "/api/**": ["./templates/**"] },
   devIndicators: false,
   poweredByHeader: false,

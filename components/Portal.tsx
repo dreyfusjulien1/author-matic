@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { declineStudy, searchAuthors, submitPortal, type Hit } from "@/app/p/[token]/actions.ts";
+import { declineStudy, leave, requestLink, searchAuthors, submitPortal, type Hit, type LinkAnswer } from "@/app/p/[token]/actions.ts";
 import { CERTIFICATION } from "@/lib/coi.ts";
 import { validEmails } from "@/lib/names.ts";
 import type { Center, Profile, ResponseStatus, Support } from "@/lib/types.ts";
@@ -14,12 +13,12 @@ const EMPTY: Profile = { title: "", first_name: "", last_name: "", degrees: "", 
 
 type Props = { token: string; study: boolean; companies: string[]; centers: Center[]; author: { id: string; profile: Profile } | null; answer: { status: ResponseStatus; support: Support[] } | null };
 
-export function Portal({ isNew, ...props }: Props & { isNew: boolean }) {
-  if (!props.author && !isNew) return <Finder token={props.token} study={props.study} />;
+export function Portal({ isNew, expired, ready, ...props }: Props & { isNew: boolean; expired: boolean; ready: boolean }) {
+  if (!props.author && !isNew) return <Finder token={props.token} study={props.study} expired={expired} ready={ready} />;
   return <Flow {...props} />;
 }
 
-function Finder({ token, study }: { token: string; study: boolean }) {
+function Finder({ token, study, expired, ready }: { token: string; study: boolean; expired: boolean; ready: boolean }) {
   const router = useRouter();
   const [text, setText] = useState(""), [hits, setHits] = useState<Hit[] | null>(null), last = useRef(0);
   useEffect(() => {
@@ -28,18 +27,33 @@ function Finder({ token, study }: { token: string; study: boolean }) {
     const t = setTimeout(async () => { const r = await searchAuthors(token, text); if (run === last.current) setHits(r); }, 180);
     return () => clearTimeout(t);
   }, [text, token]);
-  const go = (a: string) => router.push(`/p/${token}?a=${a}`);
+  const [answer, setAnswer] = useState<{ hit: Hit; r: LinkAnswer } | null>(null), [busy, start] = useTransition();
+  const ask = (hit: Hit) => start(async () => setAnswer({ hit, r: await requestLink(token, hit.id) }));
+  if (answer) return <Answer {...answer} busy={busy} again={() => ask(answer.hit)} back={() => { setAnswer(null); setText(""); }} />;
+  if (!ready) return <p className="note">Personal links cannot be sent at the moment. Please try again later, or contact the study coordinator.</p>;
   return <section className="stack">
+    {expired && <p className="note">Your personal link has expired. Choose your name to receive a new one.</p>}
     <label className="field"><span style={{ fontSize: 17 }}>What is your name?</span><span className="search"><Icon n="search" /><input className="input" style={{ minHeight: 54, fontSize: 18 }} autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your last name" /></span></label>
-    <div aria-live="polite" className="stack">{hits && hits.length > 0 && <ul className="hits">{hits.map((h) => <li key={h.id}><button onClick={() => go(h.id)}><span><strong>{h.name}</strong><span className="muted small" style={{ display: "block" }}>{h.place}</span></span><span aria-hidden="true">→</span></button></li>)}</ul>}
+    <div aria-live="polite" className="stack">{hits && hits.length > 0 && <ul className="hits">{hits.map((h) => <li key={h.id}><button disabled={busy} onClick={() => ask(h)}><span><strong>{h.name}</strong><span className="muted small" style={{ display: "block" }}>{h.place}</span></span><span aria-hidden="true">→</span></button></li>)}</ul>}
       {study && hits?.length === 0 && <p className="muted">This name is not in the author list of this manuscript. Check the spelling, or contact the study coordinator.</p>}
-      {!study && hits && <p className="muted">{hits.length ? "Not you? " : "We could not find you. "}<button className="btn s" onClick={() => go("new")}>Create my profile</button></p>}</div>
-    {study && !hits && <p className="muted">You will review your details, confirm your co-authorship and complete your ICMJE disclosure. About two minutes.</p>}
+      {!study && hits && <p className="muted">{hits.length ? "Not you? " : "We could not find you. "}<button className="btn s" onClick={() => router.push(`/p/${token}?a=new`)}>Create my profile</button></p>}</div>
+    {!hits && <p className="muted">Choose your name and we will email you a personal link to your profile.{study && " You will review your details, confirm your co-authorship and complete your ICMJE disclosure. About two minutes."}</p>}
   </section>;
+}
+
+function Answer({ hit, r, busy, again, back }: { hit: Hit; r: LinkAnswer; busy: boolean; again: () => void; back: () => void }) {
+  const sent = r.state === "sent";
+  return <div className="card stack" role="status">
+    <h2 className="serif" style={{ fontSize: 26, fontWeight: 500, margin: 0 }}>{sent ? "Check your email" : r.state === "wait" ? "Please wait a few minutes" : r.state === "noemail" ? "We have no email address for you" : "The email could not be sent"}</h2>
+    {sent ? <><p>We sent a personal link for {hit.name} to:</p><p style={{ overflowWrap: "anywhere" }}><strong>{r.to.join(", ")}</strong></p><p className="muted">Nothing after a few minutes? Look in your spam folder. If this address is no longer yours, contact the study coordinator.</p></>
+      : <p>{r.state === "wait" ? "Several links have already been requested. Check your inbox and spam folder, or try again in 15 minutes." : r.state === "noemail" ? "Please contact the study coordinator, who can send you your personal link." : "Please try again, or contact the study coordinator."}</p>}
+    <div className="row wrap">{(sent || r.state === "failed") && <button className="btn s" disabled={busy} onClick={again}>{busy ? "Sending…" : sent ? "Send it again" : "Try again"}</button>}<button className="btn ghost s" onClick={back}>This is not me</button></div>
+  </div>;
 }
 
 /** Une seule page : tout est visible, modifiable, puis confirmé en bas. */
 function Flow({ token, study, companies, centers, author, answer }: Props) {
+  const router = useRouter();
   const [id, setId] = useState(author?.id ?? null), [profile, setProfile] = useState(author?.profile ?? EMPTY), [step, setStep] = useState<"form" | "done" | "declined">("form");
   const [support, setSupport] = useState<Support[]>(answer?.support ?? []), [funded, setFunded] = useState((answer?.support.length ?? 0) > 0);
   const [error, setError] = useState(""), [busy, run] = useTransition();
@@ -56,6 +70,7 @@ function Flow({ token, study, companies, centers, author, answer }: Props) {
     setError("");
     run(async () => {
       const r = await submitPortal(token, id, p, rows);
+      if (r.expired) return setError("Your personal link has expired and nothing was saved. Please open this page again to receive a new one.");
       if (!r.ok) return setError("Something went wrong and nothing was saved. Please try again.");
       if (r.id) setId(r.id);
       setProfile(p); to("done");
@@ -63,7 +78,7 @@ function Flow({ token, study, companies, centers, author, answer }: Props) {
   };
   const edit = (i: number, patch: Partial<Support>) => setSupport(support.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return <div className="stack">
-    <div className="row wrap between"><p>{author ? "Check your details, correct what has changed, then confirm at the bottom of the page." : "Fill in your details, then confirm at the bottom of the page."}</p><Link className="muted small" href={`/p/${token}`}>This is not me</Link></div>
+    <div className="row wrap between"><p>{author ? "Check your details, correct what has changed, then confirm at the bottom of the page." : "Fill in your details, then confirm at the bottom of the page."}</p><button type="button" className="btn ghost s" style={{ marginLeft: -10 }} disabled={busy} onClick={() => run(async () => { await leave(); router.push(`/p/${token}`); router.refresh(); })}>This is not me</button></div>
     {answer?.status === "confirmed" && <p className="note info">You have already confirmed. You can still make changes and confirm again.</p>}
     <div className="card"><ProfileForm lang="en" initial={profile} companies={companies} centers={centers} busy={busy} submit={busy ? "Saving…" : study ? "Confirm" : "Save my profile"} onSubmit={send}
       after={study && author && answer && <button type="button" className="btn ghost" disabled={busy} onClick={() => { if (confirm("Decline co-authorship of this manuscript?")) run(async () => { if (await declineStudy(token, author.id)) to("declined"); else setError("Something went wrong. Please try again."); }); }}>I do not wish to be a co-author</button>}>

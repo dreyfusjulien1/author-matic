@@ -71,5 +71,13 @@ create table if not exists admins (
   created_at timestamptz not null default now()
 );
 create table if not exists attempts (key text primary key, count integer not null, until timestamptz not null);
+create table if not exists author_links (
+  token text primary key,
+  author_id uuid not null references authors(id) on delete cascade,
+  study_id uuid references studies(id) on delete cascade,
+  until timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists author_links_author on author_links(author_id);
 alter table changes add column if not exists actor text not null default '';
 `;

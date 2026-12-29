@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import JSZip from "jszip";
 import { buildByline, buildConflicts } from "../lib/byline.ts";
 import { statementOf, NO_DRAFT, common, settle, splitCompanies } from "../lib/coi.ts";
+import { linkMail, maskEmail } from "../lib/mail.ts";
 import { groupOf, kindsOf, validEmails } from "../lib/names.ts";
 import { buildIcmje } from "../lib/docs/icmje.ts";
 import type { Profile } from "../lib/types.ts";
@@ -82,4 +83,12 @@ test("suggestions d'entreprises dès la première lettre", () => {
   assert.equal(suggest(all, "Abbott")[0], "Abbott");
   assert.equal(suggest(all, "gore")[0], "W. L. Gore & Associates");
   assert.deepEqual(suggest(all, " "), []);
+});
+
+test("lien personnel : adresse masquée et email en anglais", () => {
+  assert.equal(maskEmail("bruno.essai@example.org"), "b•••@example.org");
+  const m = linkMail({ name: "Dr Essai", title: "A <b>title</b>", collective: "DEMO", link: "https://example.org/a/abc", days: 30 });
+  assert.ok(m.text.includes("https://example.org/a/abc") && m.html.includes('href="https://example.org/a/abc"'));
+  assert.ok(m.html.includes("&lt;b&gt;") && !m.html.includes("<b>"));
+  assert.ok(!/[éèàù]/.test(m.text + m.subject));
 });

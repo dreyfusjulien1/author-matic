@@ -1,9 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { q, tx } from "@/lib/db.ts";
-import { fold } from "@/lib/names.ts";
-import { IN_STUDY, resolveToken, studyAuthor } from "@/lib/portal.ts";
+import { fold, validEmails } from "@/lib/names.ts";
+import { baseUrl, IN_STUDY, resolveToken, studyAuthor } from "@/lib/portal.ts";
 import { saveProfile } from "@/lib/save.ts";
+import { currentAuthor, findLink, forget, LINK_DAYS, newLink, remember, tooManyMails } from "@/lib/access.ts";
+import { linkMail, maskEmail } from "@/lib/mail.ts";
+import { sendMail } from "@/lib/send.ts";
+import { getAuthor } from "@/lib/repo.ts";
 import { cleanProfile, cleanSupport } from "@/lib/validate.ts";
 
 export type Hit = { id: string; name: string; place: string };
@@ -22,11 +26,27 @@ export async function searchAuthors(token: string, query: string): Promise<Hit[]
     .map((r) => ({ id: r.id, name: `${r.first_name} ${r.last_name}`, place: [r.center, r.country].filter(Boolean).join(", ") }));
 }
 
+export type LinkAnswer = { state: "sent"; to: string[] } | { state: "noemail" | "wait" | "failed" };
+/** Envoie son lien personnel à l'auteur, uniquement aux adresses déjà présentes dans sa fiche. */
+export async function requestLink(token: string, authorId: string): Promise<LinkAnswer> {
+  const scope = await resolveToken(token), a = scope ? await getAuthor(authorId) : undefined;
+  if (!scope || !a || a.archived || (scope.study && !(await studyAuthor(scope.study.id, a.id)))) return { state: "failed" };
+  const to = validEmails(a.emails);
+  if (!to.length) return { state: "noemail" };
+  if (await tooManyMails(a.id)) return { state: "wait" };
+  const link = `${await baseUrl()}/a/${await newLink(a.id, scope.study?.id ?? null)}`;
+  const ok = await sendMail({ to, ...linkMail({ name: [a.title, a.last_name].filter(Boolean).join(" "), title: scope.study?.title ?? "", collective: scope.study?.collective ?? "", link, days: LINK_DAYS }) });
+  return ok ? { state: "sent", to: to.map(maskEmail) } : { state: "failed" };
+}
+export const leave = async () => { await forget(); };
+
 export async function submitPortal(
   token: string, authorId: string | null, input: unknown, supportInput: unknown,
-): Promise<{ ok: boolean; id?: string }> {
+): Promise<{ ok: boolean; id?: string; expired?: boolean }> {
   const scope = await resolveToken(token);
   if (!scope) return { ok: false };
+  // Chacun n'enregistre que sa fiche. Sans fiche, seul le lien général permet d'en créer une.
+  if (authorId ? authorId !== (await currentAuthor()) : !!scope.study) return { ok: false, expired: true };
   try {
     const profile = cleanProfile(input);
     if (profile.coi === "unknown") return { ok: false };
@@ -39,6 +59,7 @@ export async function submitPortal(
         [scope.study.id, id, JSON.stringify(support), JSON.stringify(profile)], t);
       return { id };
     });
+    if (!authorId) { const made = await newLink(out.id, null); await remember(made, (await findLink(made))!.until); }
     revalidatePath("/", "layout");
     return { ok: true, ...out };
   } catch (e) {
@@ -49,7 +70,7 @@ export async function submitPortal(
 
 export async function declineStudy(token: string, authorId: string): Promise<boolean> {
   const scope = await resolveToken(token);
-  if (!scope?.study) return false;
+  if (!scope?.study || authorId !== (await currentAuthor())) return false;
   const rows = await q(`update study_authors set status='declined', responded_at=now(), via='author', snapshot=null where study_id=$1 and author_id=$2 and ${IN_STUDY} returning author_id`, [scope.study.id, authorId]);
   revalidatePath("/", "layout");
   return rows.length > 0;
