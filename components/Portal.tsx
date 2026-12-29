@@ -32,7 +32,8 @@ function Finder({ token, study }: { token: string; study: boolean }) {
   return <section className="stack">
     <label className="field"><span style={{ fontSize: 17 }}>What is your name?</span><span className="search"><Icon n="search" /><input className="input" style={{ minHeight: 54, fontSize: 18 }} autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type your last name" /></span></label>
     <div aria-live="polite" className="stack">{hits && hits.length > 0 && <ul className="hits">{hits.map((h) => <li key={h.id}><button onClick={() => go(h.id)}><span><strong>{h.name}</strong><span className="muted small" style={{ display: "block" }}>{h.place}</span></span><span aria-hidden="true">→</span></button></li>)}</ul>}
-      {hits && <p className="muted">{hits.length ? "Not you? " : "We could not find you. "}<button className="btn s" onClick={() => go("new")}>Create my profile</button></p>}</div>
+      {study && hits?.length === 0 && <p className="muted">This name is not in the author list of this manuscript. Check the spelling, or contact the study coordinator.</p>}
+      {!study && hits && <p className="muted">{hits.length ? "Not you? " : "We could not find you. "}<button className="btn s" onClick={() => go("new")}>Create my profile</button></p>}</div>
     {study && !hits && <p className="muted">You will review your details, confirm your co-authorship and complete your ICMJE disclosure. About two minutes.</p>}
   </section>;
 }
@@ -41,11 +42,11 @@ function Finder({ token, study }: { token: string; study: boolean }) {
 function Flow({ token, study, companies, centers, author, answer }: Props) {
   const [id, setId] = useState(author?.id ?? null), [profile, setProfile] = useState(author?.profile ?? EMPTY), [step, setStep] = useState<"form" | "done" | "declined">("form");
   const [support, setSupport] = useState<Support[]>(answer?.support ?? []), [funded, setFunded] = useState((answer?.support.length ?? 0) > 0);
-  const [error, setError] = useState(""), [requested, setRequested] = useState(false), [busy, run] = useTransition();
+  const [error, setError] = useState(""), [busy, run] = useTransition();
   const to = (s: typeof step) => { setStep(s); setError(""); requestAnimationFrame(() => window.scrollTo({ top: 0 })); };
 
-  if (step === "done") return <div className="card stack"><span className="tag ok" style={{ justifySelf: "start" }}><Icon n="check" />{requested ? "Request sent" : "Confirmed"}</span><h2 className="serif" style={{ fontSize: 26, fontWeight: 500, margin: 0 }}>Thank you, {profile.first_name}.</h2>
-    <p>{requested ? "The study coordinator will review your request." : study ? "Your co-authorship and your ICMJE disclosure are recorded. Nothing else to do." : "Your profile is up to date."}</p><div><button className="btn s" onClick={() => to("form")}>Change something</button></div></div>;
+  if (step === "done") return <div className="card stack"><span className="tag ok" style={{ justifySelf: "start" }}><Icon n="check" />Confirmed</span><h2 className="serif" style={{ fontSize: 26, fontWeight: 500, margin: 0 }}>Thank you, {profile.first_name}.</h2>
+    <p>{study ? "Your co-authorship and your ICMJE disclosure are recorded. Nothing else to do." : "Your profile is up to date."}</p><div><button className="btn s" onClick={() => to("form")}>Change something</button></div></div>;
   if (step === "declined") return <div className="card stack"><h2 className="serif" style={{ fontSize: 26, fontWeight: 500, margin: 0 }}>Noted, you will not be listed as an author.</h2><div><button className="btn s" onClick={() => to("form")}>I changed my mind</button></div></div>;
 
   const send = (p: Profile) => {
@@ -57,7 +58,7 @@ function Flow({ token, study, companies, centers, author, answer }: Props) {
       const r = await submitPortal(token, id, p, rows);
       if (!r.ok) return setError("Something went wrong and nothing was saved. Please try again.");
       if (r.id) setId(r.id);
-      setProfile(p); setRequested(!!r.requested); to("done");
+      setProfile(p); to("done");
     });
   };
   const edit = (i: number, patch: Partial<Support>) => setSupport(support.map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -65,7 +66,7 @@ function Flow({ token, study, companies, centers, author, answer }: Props) {
     <div className="row wrap between"><p>{author ? "Check your details, correct what has changed, then confirm at the bottom of the page." : "Fill in your details, then confirm at the bottom of the page."}</p><Link className="muted small" href={`/p/${token}`}>This is not me</Link></div>
     {answer?.status === "confirmed" && <p className="note info">You have already confirmed. You can still make changes and confirm again.</p>}
     <div className="card"><ProfileForm lang="en" initial={profile} companies={companies} centers={centers} busy={busy} submit={busy ? "Saving…" : study ? "Confirm" : "Save my profile"} onSubmit={send}
-      after={study && author && answer && answer.status !== "requested" && <button type="button" className="btn ghost" disabled={busy} onClick={() => { if (confirm("Decline co-authorship of this manuscript?")) run(async () => { if (await declineStudy(token, author.id)) to("declined"); else setError("Something went wrong. Please try again."); }); }}>I do not wish to be a co-author</button>}>
+      after={study && author && answer && <button type="button" className="btn ghost" disabled={busy} onClick={() => { if (confirm("Decline co-authorship of this manuscript?")) run(async () => { if (await declineStudy(token, author.id)) to("declined"); else setError("Something went wrong. Please try again."); }); }}>I do not wish to be a co-author</button>}>
       {study && <section className="group"><div className="lab"><h2>Support for this manuscript</h2><Help about="Support for this manuscript" text="Anything that helped this work since it was first planned: funding, study materials, medical writing, article processing charges. No time limit." /></div>
         <p>Did you receive any support for this manuscript, such as funding, study materials, medical writing or publication fees?</p>
         <div className="choice"><button type="button" aria-pressed={!funded} onClick={() => setFunded(false)}>No</button><button type="button" aria-pressed={funded} onClick={() => { setFunded(true); if (!support.length) setSupport([{ entity: "", comment: "" }]); }}>Yes</button></div>
