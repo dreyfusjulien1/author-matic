@@ -15,4 +15,5 @@ next-env.d.ts
 *.zip
 *.dump
 *.sql
+*.gz
 !/templates/icmje.docx

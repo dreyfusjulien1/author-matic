@@ -3,8 +3,8 @@ import path from "node:path";
 import nodemailer from "nodemailer";
 import { online } from "./db.ts";
 
-export type Mail = { to: string[]; subject: string; text: string; html: string };
-export type Sent = Mail & { at: string };
+export type Mail = { to: string[]; subject: string; text: string; html: string; attachments?: { filename: string; content: Buffer }[] };
+export type Sent = Omit<Mail, "attachments"> & { at: string; files?: string[] };
 
 /** L'adresse Gmail du site et son « mot de passe d'application » ne vivent que dans Vercel. */
 const account = () => ({ user: process.env.GMAIL_USER?.trim() ?? "", pass: (process.env.GMAIL_APP_PASSWORD ?? "").replace(/\s/g, "") });
@@ -20,7 +20,8 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     const state = mailState();
     if (state === "absent") throw new Error("Envoi des emails non réglé");
     if (state === "essai") {
-      const all = [{ ...mail, at: new Date().toISOString() }, ...(await testMails())].slice(0, 30);
+      const { attachments, ...rest } = mail;
+      const all = [{ ...rest, files: attachments?.map((a) => a.filename), at: new Date().toISOString() }, ...(await testMails())].slice(0, 30);
       await mkdir(path.dirname(box()), { recursive: true });
       await writeFile(box(), JSON.stringify(all));
       return true;

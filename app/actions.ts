@@ -10,6 +10,7 @@ import { mailState, sendMail } from "@/lib/send.ts";
 import { getAuthor, getSetting, setSetting } from "@/lib/repo.ts";
 import { cleanProfile } from "@/lib/validate.ts";
 import { saveProfile, Stale } from "@/lib/save.ts";
+import { BadBackup, mailCopy, makeBackup, restoreBackup } from "@/lib/backup.ts";
 import { MAIL_BODY, MAIL_SUBJECT } from "@/lib/mail.ts";
 import type { Change, ResponseStatus } from "@/lib/types.ts";
 
@@ -208,6 +209,36 @@ export async function createPersonalLink(authorId: string, studyId: string | nul
   const a = await getAuthor(authorId);
   if (!a || a.archived || (studyId && !(await studyAuthor(studyId, a.id)))) return null;
   return `${await baseUrl()}/a/${await newLink(a.id, studyId)}`;
+}
+
+// --- Sauvegardes
+const attempt = async (run: () => Promise<unknown>): Promise<string> => {
+  try { await run(); } catch (e) {
+    if (e instanceof BadBackup) return e.message;
+    console.error("Sauvegarde :", e);
+    return "Ça n’a pas marché. Rien n’a été modifié.";
+  }
+  refresh();
+  return "ok";
+};
+export async function backupNow(): Promise<string> {
+  const me = await requireAdmin();
+  return attempt(() => makeBackup("manual", me.name));
+}
+export async function restoreFrom(id: string): Promise<string> {
+  const me = await requireAdmin();
+  return attempt(() => restoreBackup(String(id), me.name));
+}
+/** Une première copie part tout de suite, pour vérifier que l'envoi marche. */
+export async function setBackupMail(on: boolean): Promise<string> {
+  const me = await requireAdmin();
+  return attempt(async () => {
+    if (on) {
+      if (!(await mailCopy(await makeBackup("manual", me.name)))) throw new BadBackup("L’email n’est pas parti. La copie hebdomadaire n’est pas activée.");
+      await setSetting("backup_mailed", new Date().toISOString());
+    }
+    await setSetting("backup_mail", on ? "on" : "off");
+  });
 }
 
 // --- Réglages

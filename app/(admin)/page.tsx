@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { autoBackup, lastBackup } from "@/lib/backup.ts";
 import { q } from "@/lib/db.ts";
 import { getAllStudyAuthors, getAuthors, getStudies } from "@/lib/repo.ts";
 import { countries, FRESH_LABEL, freshness, fullName, issuesOf, kindsOf, type Freshness, type Kind } from "@/lib/names.ts";
@@ -10,9 +12,11 @@ const FRESH: [Freshness, string][] = [["fresh", "var(--f1)"], ["aging", "var(--f
 const KINDS: [Kind, string][] = [["transcatheter", "Transcathéter"], ["surgical", "Chirurgical"], ["medical", "Médical"]];
 
 export default async function Dashboard() {
-  const [authors, studies, links, feed] = await Promise.all([getAuthors(), getStudies(), getAllStudyAuthors(),
+  after(() => autoBackup().catch((e) => console.error("Sauvegarde automatique :", e)));
+  const [authors, studies, links, feed, saved] = await Promise.all([getAuthors(), getStudies(), getAllStudyAuthors(),
     q<{ id: string; author_id: string; at: string; source: string; summary: string; first_name: string; last_name: string }>(
-      "select c.id, c.author_id, c.at, c.source, c.summary, a.first_name, a.last_name from changes c join authors a on a.id=c.author_id where c.source<>'import' order by c.at desc limit 7")]);
+      "select c.id, c.author_id, c.at, c.source, c.summary, a.first_name, a.last_name from changes c join authors a on a.id=c.author_id where c.source<>'import' order by c.at desc limit 7"), lastBackup()]);
+  const late = !!saved && Date.now() - Date.parse(saved) > 3 * 864e5;
   if (!authors.length) return <><p className="lede">Votre base est vide.</p><p style={{ marginTop: 24 }}><Link className="btn main" href="/collaborateurs/nouveau">Ajouter un collaborateur</Link></p></>;
 
   const total = authors.length;
@@ -32,6 +36,7 @@ export default async function Dashboard() {
   const max = top[0]?.[1] ?? 1, pct = (n: number) => `${Math.round((n / total) * 100)} % des collaborateurs`;
 
   return <>
+    {late && <p className="note err" role="alert" style={{ marginBottom: 24 }}>Dernière sauvegarde le {fmtDate(saved)} : la sauvegarde automatique ne marche plus. <Link href="/reglages#sauvegardes">Voir les sauvegardes</Link></p>}
     <h1 className="lede"><Link href="/collaborateurs">{pl(total, "collaborateur")}</Link> dans {pl(byCountry.size, "pays", "pays")}.{" "}
       {active.length ? <><Link href="/etudes">{pl(active.length, "étude")}</Link> en cours, {waiting ? `${pl(waiting, "réponse")} à recevoir.` : "toutes les réponses reçues."}</> : <><Link href="/etudes/nouvelle">Créez votre première étude.</Link></>}</h1>
     <section className="figures num" aria-label="Chiffres clés">

@@ -12,6 +12,7 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - `lib/schema.ts` : tables. Appliqué automatiquement au démarrage : n'ajouter que des instructions rejouables (`if not exists`), jamais de suppression.
 - `lib/auth.ts` : un compte par administrateur, invitations à usage unique. Le premier compte se crée seulement en local.
 - `lib/docs/` : documents Word et Excel.
+- `lib/backup.ts` : sauvegardes de la base (Réglages), chaque nuit par Vercel (`vercel.json`), gardées dans la table `backups`. Une nouvelle table importante doit être ajoutée à `TABLES`.
 - En ligne : https://author-matic.vercel.app (Vercel et Neon sur les comptes de Julien, région Frankfurt). Republié à chaque envoi sur `main`.
 
 ## Règles
@@ -34,3 +35,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - 2026-12-29 : lien d'une étude réservé à ses auteurs (`studyAuthor` dans `lib/portal.ts`), plus de demande pour rejoindre une étude. Les anciennes demandes restent à accepter ou refuser dans l'étude.
 - 2026-12-29 : liens personnels par email mis en ligne. Un auteur sans email valide : l'administrateur crée son lien dans l'étude, onglet Envoi.
 - 2026-12-29 : une personne refusée par un administrateur n'apparaît plus dans l'étude (`KEPT` dans `lib/repo.ts`). Un auteur qui refuse lui-même est montré à part, sous la liste.
+- 2026-12-30 : sauvegarde automatique chaque nuit, restauration en un clic et ajout d'un fichier de sauvegarde dans Réglages. Copie hebdomadaire vers le Gmail du site, à activer par un administrateur. Les comptes et mots de passe n'y sont pas. Le code, lui, est gardé par GitHub et Vercel.

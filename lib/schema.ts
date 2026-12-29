@@ -79,5 +79,18 @@ create table if not exists author_links (
   created_at timestamptz not null default now()
 );
 create index if not exists author_links_author on author_links(author_id);
+create table if not exists backups (
+  id uuid primary key default gen_random_uuid(),
+  at timestamptz not null default now(),
+  checked_at timestamptz not null default now(),
+  reason text not null check (reason in ('auto','manual','before','file')),
+  actor text not null default '',
+  authors integer not null,
+  studies integer not null,
+  size integer not null,
+  hash text not null,
+  data bytea not null
+);
+create index if not exists backups_at on backups(at desc);
 alter table changes add column if not exists actor text not null default '';
 `;
