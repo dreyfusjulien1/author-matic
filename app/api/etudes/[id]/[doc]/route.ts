@@ -44,7 +44,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string; doc
   const name = slug(study.title);
 
   const appendix = async () => buildAppendix(url.searchParams.get("annexe") === "etude" ? authors : await getAuthors(), study.collective);
-  const excel = () => buildExcel(rows.map((r) => ({ author: r.author, status: r.status, responded_at: r.responded_at })), true);
+  const excel = () => buildExcel(rows.filter((r) => r.status !== "declined").map((r) => ({ author: r.author, status: r.status, responded_at: r.responded_at })), true);
   const emails = () => authors.flatMap((a) => validEmails(a.emails)).join("; ");
 
   switch (doc) {

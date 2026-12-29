@@ -33,3 +33,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - 2026-12-28 : saisie des liens d'intérêt refaite (`components/Disclosures.tsx`) : un seul cadre, en partant du type de lien ou de l'entreprise, puis « Ajouter à la liste ». Suggestions dès la première lettre (`lib/companies.ts`). Essai avant publication : copie dans `data/apercu`, jamais envoyée.
 - 2026-12-29 : lien d'une étude réservé à ses auteurs (`studyAuthor` dans `lib/portal.ts`), plus de demande pour rejoindre une étude. Les anciennes demandes restent à accepter ou refuser dans l'étude.
 - 2026-12-29 : liens personnels par email mis en ligne. Un auteur sans email valide : l'administrateur crée son lien dans l'étude, onglet Envoi.
+- 2026-12-29 : une personne refusée par un administrateur n'apparaît plus dans l'étude (`KEPT` dans `lib/repo.ts`). Un auteur qui refuse lui-même est montré à part, sous la liste.

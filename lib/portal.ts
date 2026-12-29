@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { headers } from "next/headers";
 import { q, type Tx } from "./db.ts";
-import { ensureSetting, getSetting } from "./repo.ts";
+import { ensureSetting, getSetting, KEPT } from "./repo.ts";
 import type { Study, StudyAuthor } from "./types.ts";
 
 export const portalToken = () => ensureSetting("portal_token", () => randomBytes(12).toString("base64url"));
@@ -19,6 +19,6 @@ export async function resolveToken(token: string): Promise<{ study: Study | null
   return study ? { study } : null;
 }
 /** Le lien d'une étude ne sert qu'à ses auteurs : ni personne hors liste, ni demande en attente, ni refus décidé par l'administrateur. */
-export const IN_STUDY = "status<>'requested' and not (status='declined' and via='admin')";
+export const IN_STUDY = `status<>'requested' and ${KEPT}`;
 export const studyAuthor = async (studyId: string, authorId: string, t?: Tx): Promise<StudyAuthor | undefined> =>
   (await q<StudyAuthor>(`select * from study_authors where study_id=$1 and author_id=$2 and ${IN_STUDY}`, [studyId, authorId], t))[0];

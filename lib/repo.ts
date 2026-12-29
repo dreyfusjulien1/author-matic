@@ -8,10 +8,12 @@ export const getAuthor = async (id: string) =>
 export const getStudies = () => q<Study>("select * from studies order by state, created_at desc");
 export const getStudy = async (id: string) =>
   /^[0-9a-f-]{36}$/i.test(id) ? (await q<Study>("select * from studies where id=$1", [id]))[0] : undefined;
+/** Une personne refusée par l'administrateur n'apparaît plus dans l'étude. La ligne reste en base, et « Ajouter ou retirer » permet de la remettre. */
+export const KEPT = "not (status='declined' and via='admin')";
 export const getStudyAuthors = (id: string) =>
-  q<StudyAuthor>("select * from study_authors where study_id=$1 order by position", [id]);
+  q<StudyAuthor>(`select * from study_authors where study_id=$1 and ${KEPT} order by position`, [id]);
 export const getAllStudyAuthors = () =>
-  q<StudyAuthor>("select study_id, author_id, position, status, responded_at, via from study_authors");
+  q<StudyAuthor>(`select study_id, author_id, position, status, responded_at, via from study_authors where ${KEPT}`);
 
 export const getChanges = (authorId: string) =>
   q<Change>("select * from changes where author_id=$1 order by at desc limit 50", [authorId]);

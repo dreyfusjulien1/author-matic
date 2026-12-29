@@ -16,7 +16,7 @@ const TABS = [["authors", "Auteurs"], ["mail", "Envoi"], ["docs", "Documents"], 
 
 export function StudyView({ study, rows, link, isLocal, fill, registry }: { study: Study; rows: StudyRow[]; link: string; isLocal: boolean; fill: Parameters<typeof fillMail>[1]; registry: number }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("authors");
-  const n = tally(rows), main = rows.filter((r) => r.status !== "requested");
+  const n = tally(rows), main = rows.filter((r) => r.status !== "requested" && r.status !== "declined");
   return <>
     <div className="head" style={{ alignItems: "flex-start" }}><div className="grow stack s"><h1 style={{ maxWidth: "28em", fontSize: 30 }}>{study.title}</h1>
       <div className="row wrap" style={{ maxWidth: 620 }}><span className="grow" style={{ minWidth: 200 }}><Progress n={n} /></span><span className="muted small num">{n.confirmed} {n.confirmed > 1 ? "confirmés" : "confirmé"}, {n.pending} en attente{n.declined ? `, ${n.declined} refus` : ""}</span></div></div>
@@ -30,14 +30,15 @@ export function StudyView({ study, rows, link, isLocal, fill, registry }: { stud
 }
 
 function Authors({ study, rows }: { study: Study; rows: StudyRow[] }) {
-  const main = rows.filter((r) => r.status !== "requested"), asked = rows.filter((r) => r.status === "requested");
+  const main = rows.filter((r) => r.status !== "requested" && r.status !== "declined"), asked = rows.filter((r) => r.status === "requested"), left = rows.filter((r) => r.status === "declined");
   const [order, setOrder] = useState<string[] | null>(null);
   const [drag, setDrag] = useState<string | null>(null), [over, setOver] = useState<string | null>(null), [busy, start] = useTransition();
   const by = new Map(main.map((r) => [r.id, r]));
   const list = [...(order ?? []).filter((id) => by.has(id)), ...main.map((r) => r.id).filter((id) => !order?.includes(id))].map((id) => by.get(id)!);
-  const commit = (ids: string[]) => { setOrder(ids); start(() => reorderAuthors(study.id, [...ids, ...asked.map((r) => r.id)])); };
+  const commit = (ids: string[]) => { setOrder(ids); start(() => reorderAuthors(study.id, [...ids, ...asked.map((r) => r.id), ...left.map((r) => r.id)])); };
   const move = (id: string, to: number) => { const ids = list.map((r) => r.id).filter((x) => x !== id); ids.splice(Math.max(0, Math.min(ids.length, to)), 0, id); commit(ids); };
   const answer = (id: string, s: ResponseStatus) => start(() => setResponse(study.id, id, s));
+  const choose = (r: StudyRow, s: ResponseStatus) => { if (s !== "declined" || confirm(`Refuser ${fullName(r.profile)} ? Cette personne n’apparaîtra plus dans l’étude et ne pourra plus y répondre. Pour la remettre : « Ajouter ou retirer ».`)) answer(r.id, s); };
   return <div className="stack">
     {asked.length > 0 && <section className="card"><h2>Demandes à rejoindre l’étude</h2><ul className="feed">{asked.map((r) => <li key={r.id}><Link href={`/collaborateurs/${r.id}`}>{withDegrees(r.profile)}</Link><span className="row" style={{ gap: 6 }}><button className="btn main s" disabled={busy} onClick={() => answer(r.id, "confirmed")}>Accepter</button><button className="btn s" disabled={busy} onClick={() => answer(r.id, "declined")}>Refuser</button></span><p>{r.profile.affiliations[0]}</p></li>)}</ul></section>}
     <div className="row wrap between"><p className="muted small">Glissez une ligne ou changez son numéro pour régler l’ordre des auteurs.</p><span className="row" style={{ gap: 8 }}>
@@ -50,10 +51,11 @@ function Authors({ study, rows }: { study: Study; rows: StudyRow[] }) {
         <input key={i} className="pos num" inputMode="numeric" aria-label={`Position de ${fullName(r.profile)}`} defaultValue={i + 1} onFocus={(e) => e.target.select()} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={(e) => { const v = parseInt(e.target.value); if (v && v !== i + 1) move(r.id, v - 1); else e.target.value = String(i + 1); }} />
         <span style={{ minWidth: 0 }}><Link className="who" style={{ fontWeight: 600, textDecoration: "none" }} href={`/collaborateurs/${r.id}`}>{withDegrees(r.profile)}</Link><span className="muted small" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.profile.affiliations.join("; ") || "Affiliation manquante"}</span></span>
         <span className="opt row" style={{ gap: 6 }}>{!r.emails.length && <span className="tag no">Sans email</span>}{r.profile.coi === "unknown" && <span className="tag warn">Liens non renseignés</span>}{r.changedSince && <span className="tag warn" title="La fiche a changé après la confirmation. L’ICMJE garde la version certifiée.">Fiche modifiée depuis</span>}{r.responded_at && <span className="muted small">{fmt(r.responded_at)}</span>}</span>
-        <select className="status" data-s={r.status} aria-label={`Réponse de ${fullName(r.profile)}`} value={r.status} onChange={(e) => answer(r.id, e.target.value as ResponseStatus)}><option value="pending">En attente</option><option value="confirmed">Confirmé</option><option value="declined">Refusé</option></select>
+        <select className="status" data-s={r.status} aria-label={`Réponse de ${fullName(r.profile)}`} value={r.status} onChange={(e) => choose(r, e.target.value as ResponseStatus)}><option value="pending">En attente</option><option value="confirmed">Confirmé</option><option value="declined">Refusé</option></select>
         <a className="icon opt" href={`/api/etudes/${study.id}/icmje?auteur=${r.id}`} title={r.certified ? "ICMJE certifié par l’auteur" : "ICMJE non signé"} aria-label={`ICMJE de ${fullName(r.profile)}`}><Icon n="dl" /></a>
       </li>))}</ol>
     {!list.length && <div className="card empty">Aucun auteur.</div>}
+    {left.length > 0 && <section className="card"><h2>Ne souhaitent pas être co-auteurs</h2><ul className="feed">{left.map((r) => <li key={r.id}><Link href={`/collaborateurs/${r.id}`}>{withDegrees(r.profile)}</Link><span className="row" style={{ gap: 6 }}><button className="btn s" disabled={busy} onClick={() => answer(r.id, "pending")}>Remettre dans la liste</button><button className="btn ghost s" disabled={busy} onClick={() => answer(r.id, "declined")}>Retirer de l’étude</button></span><p>Réponse donnée par l’auteur{r.responded_at ? ` le ${fmt(r.responded_at)}` : ""}</p></li>)}</ul></section>}
   </div>;
 }
 

@@ -42,7 +42,7 @@ export default async function Dashboard() {
     </section>
     <div className="dash">
       <section className="card c7"><h2>Études en cours</h2>
-        {active.length ? active.map(({ s, n }) => { const all = n.confirmed + n.pending + n.declined; return (
+        {active.length ? active.map(({ s, n }) => { const all = n.confirmed + n.pending; return (
           <Link className="studyrow" key={s.id} href={`/etudes/${s.id}`}><h3>{s.title}</h3><Progress n={n} /><span className="row between muted small num"><span>{n.confirmed} {n.confirmed > 1 ? "confirmés" : "confirmé"} sur {all}{n.declined ? `, ${pl(n.declined, "refus", "refus")}` : ""}</span><span>{s.sent_at ? `Envoyée le ${fmtDate(s.sent_at)}` : "Pas encore envoyée"}</span></span></Link>); })
           : <p className="muted">Aucune étude en cours.</p>}</section>
       <section className="card c5"><h2>Dernière actualisation des fiches</h2>

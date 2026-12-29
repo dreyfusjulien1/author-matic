@@ -16,7 +16,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const a = await getAuthor((await params).id);
   if (!a) notFound();
   const [changes, companies, centers, studies] = await Promise.all([getChanges(a.id), companyList(), centerList(),
-    q<{ id: string; title: string; status: ResponseStatus }>("select s.id, s.title, sa.status from study_authors sa join studies s on s.id=sa.study_id where sa.author_id=$1 order by s.created_at desc", [a.id])]);
+    q<{ id: string; title: string; status: ResponseStatus }>("select s.id, s.title, sa.status from study_authors sa join studies s on s.id=sa.study_id where sa.author_id=$1 and not (sa.status='declined' and sa.via='admin') order by s.created_at desc", [a.id])]);
   const issues = issuesOf(a), flagged = a.needs_review || !!a.note;
   return <>
     <div className="head"><div><h1>{fullName(a)}</h1><p className="muted">{a.verified_at ? `Actualisée le ${fmtDate(a.verified_at)} par ${a.verified_by === "author" ? "l’auteur" : a.verified_by === "admin" ? "un administrateur" : a.verified_by}` : "Jamais confirmée par l’auteur"}</p></div><ArchiveButton id={a.id} archived={a.archived} /></div>

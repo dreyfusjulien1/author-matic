@@ -174,7 +174,8 @@ export async function setStudyAuthors(id: string, before: string[], ids: string[
     for (const a of before) if (!keep.has(a)) await q("delete from study_authors where study_id=$1 and author_id=$2", [id, a], t);
     for (const a of ids) if (!had.has(a)) await q(
       `insert into study_authors (study_id, author_id, position) select $1,$2,coalesce(max(position),-1)+1 from study_authors where study_id=$1
-       on conflict (study_id, author_id) do nothing`, [id, a], t);
+       on conflict (study_id, author_id) do update set position=excluded.position, status='pending', via='', responded_at=null, support='[]', snapshot=null
+         where study_authors.status='declined' and study_authors.via='admin'`, [id, a], t);
   });
   refresh();
 }
