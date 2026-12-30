@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { Profile, ResponseStatus, Study } from "@/lib/types.ts";
 import { buildByline, buildConflicts } from "@/lib/byline.ts";
 import { byLastName, fullName, withDegrees } from "@/lib/names.ts";
+import { registriesIn } from "@/lib/registries.ts";
 import { fillMail } from "@/lib/mail.ts";
 import { deleteStudy, markSent, renewToken, reorderAuthors, setResponse, updateStudy } from "@/app/actions.ts";
 import { Copy, fmt, Icon } from "./ui.tsx";
@@ -99,7 +100,7 @@ function Docs({ study, rows, registry }: { study: Study; rows: StudyRow[]; regis
   return <div className="docs">
     <div className="stack">
       <div className="card stack"><div className="field"><span>Auteurs inclus</span><div className="seg" style={{ justifySelf: "start" }}><button aria-pressed={!only} onClick={() => setOnly(false)}>Tous sauf refus</button><button aria-pressed={only} onClick={() => setOnly(true)}>Confirmés</button></div></div>
-        <div className="field"><span>Annexe</span><div className="seg" style={{ justifySelf: "start" }}><button aria-pressed={scope === "base"} onClick={() => setScope("base")}>Toute la base ({registry})</button><button aria-pressed={scope === "etude"} onClick={() => setScope("etude")}>Cette étude</button></div></div></div>
+        <div className="field"><span>Annexe</span><div className="seg" style={{ justifySelf: "start" }}><button aria-pressed={scope === "base"} onClick={() => setScope("base")}>{registriesIn(study.collective).join(" et ") || "Toute la base"} ({registry})</button><button aria-pressed={scope === "etude"} onClick={() => setScope("etude")}>Cette étude</button></div></div></div>
       <div className="card doclist">{items.map(([d, l, k]) => <a key={d} href={url(d)} style={{ textDecoration: "none" }}><span className="grow"><strong>{l}</strong><span className="muted small" style={{ display: "block" }}>{k}</span></span><Icon n="dl" /></a>)}</div>
       <a className="btn main" href={url("tout")}><Icon n="dl" />Tout télécharger (zip)</a>
       {c.unknown.length > 0 && <p className="note">Liens d’intérêt non reçus : {c.unknown.join(", ")}</p>}

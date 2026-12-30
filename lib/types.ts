@@ -21,6 +21,7 @@ export type Center = { name: string; country: string; group_type: number | null;
 
 export type Author = Profile & {
   id: string;
+  registries: string[];
   center_raw: string;
   note: string;
   needs_review: boolean;

@@ -3,6 +3,7 @@ import { q } from "@/lib/db.ts";
 import { getAuthors, getStudy, getStudyAuthors } from "@/lib/repo.ts";
 import { baseUrl } from "@/lib/portal.ts";
 import { validEmails } from "@/lib/names.ts";
+import { inRegistries } from "@/lib/registries.ts";
 import { diffLabels } from "@/lib/save.ts";
 import { toProfile, type Author } from "@/lib/types.ts";
 import { StudyView, type StudyRow } from "@/components/StudyView.tsx";
@@ -16,5 +17,5 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     id: a.id, profile: toProfile(a), status: l.status, responded_at: l.responded_at, certified: l.via === "author" && l.status === "confirmed" && !!l.snapshot,
     changedSince: l.via === "author" && l.status === "confirmed" && !!l.snapshot && diffLabels(l.snapshot, toProfile(a)).length > 0, emails: validEmails(a.emails) }; });
   const link = `${base}/p/${study.token}`;
-  return <StudyView study={study} rows={rows} link={link} isLocal={/\/\/(localhost|127\.|\[::1\])/.test(base)} fill={{ titre: study.title, collectif: study.collective, lien: link }} registry={all.length} />;
+  return <StudyView study={study} rows={rows} link={link} isLocal={/\/\/(localhost|127\.|\[::1\])/.test(base)} fill={{ titre: study.title, collectif: study.collective, lien: link }} registry={inRegistries(all, study.collective).length} />;
 }

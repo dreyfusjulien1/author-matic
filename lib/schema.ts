@@ -79,6 +79,9 @@ create table if not exists author_links (
   created_at timestamptz not null default now()
 );
 create index if not exists author_links_author on author_links(author_id);
+-- Toutes les fiches présentes au moment de cet ajout sont celles de TRIGISTRY ; les suivantes choisissent.
+alter table authors add column if not exists registries jsonb not null default '["TRIGISTRY"]';
+alter table authors alter column registries set default '[]';
 create table if not exists backups (
   id uuid primary key default gen_random_uuid(),
   at timestamptz not null default now(),

@@ -22,7 +22,7 @@ export class Stale extends Error {}
 /** Enregistre une fiche et garde la version précédente dans l'historique. */
 export async function saveProfile(
   t: Tx, id: string | null, next: Profile,
-  opt: { source: "author" | "admin"; verified: boolean; needsReview?: boolean; summary?: string; actor?: string; seen?: string },
+  opt: { source: "author" | "admin"; verified: boolean; needsReview?: boolean; summary?: string; actor?: string; seen?: string; registries?: string[] },
 ): Promise<string> {
   const prev = id ? (await q<Author>("select * from authors where id=$1 for update", [id], t))[0] : undefined;
   if (id && !prev) throw new Error("Fiche introuvable");
@@ -49,9 +49,9 @@ export async function saveProfile(
       [...values, changed.length > 0, id], t);
   } else {
     [{ id: key }] = await q<{ id: string }>(
-      `insert into authors (title, first_name, last_name, degrees, emails, country, center, group_type, affiliations, coi, interests, coi_statement, needs_review)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9::text::jsonb,$10,$11::text::jsonb,$12,$13) returning id`,
-      [...values, !!opt.needsReview], t);
+      `insert into authors (title, first_name, last_name, degrees, emails, country, center, group_type, affiliations, coi, interests, coi_statement, needs_review, registries)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9::text::jsonb,$10,$11::text::jsonb,$12,$13,$14::text::jsonb) returning id`,
+      [...values, !!opt.needsReview, JSON.stringify(opt.registries ?? [])], t);
   }
   // Adresse corrigée par l'administrateur : les liens déjà partis à l'ancienne ne doivent plus ouvrir la fiche.
   if (before && opt.source === "admin" && !eq(validEmails(before.emails), validEmails(next.emails))) await q("delete from author_links where author_id=$1", [key], t);

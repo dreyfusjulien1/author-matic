@@ -71,6 +71,8 @@ export async function restoreBackup(id: string, actor: string) {
     const [b] = await q<{ data: Uint8Array }>("select data from backups where id=$1", [id], t);
     if (!b) throw new BadBackup("Cette sauvegarde n’existe plus.");
     const f = unpack(b.data);
+    // Avant l'ajout des registres, toute la base était TRIGISTRY.
+    for (const a of f.tables.authors) a.registries ??= ["TRIGISTRY"];
     await t.query("lock table authors, studies, study_authors, changes, author_links in share row exclusive mode");
     const now = await dump(t);
     if (now.tables.authors.length) await store(t, now, "before", actor);

@@ -16,7 +16,7 @@ export async function buildExcel(rows: ExcelRow[], withStatus: boolean): Promise
     { header: "Title", width: 7 }, { header: "Sort name", width: 28 }, { header: "Name and credentials", width: 34 }, { header: "Email", width: 34 },
     ...Array.from({ length: maxAff }, (_, i) => ({ header: `Affiliation ${i + 1}`, width: 60 })),
     { header: "Conflict of interest", width: 60 }, { header: "Date of actualisation", width: 16 },
-    ...(withStatus ? [{ header: "Co-authorship", width: 16 }, { header: "Response date", width: 16 }] : []),
+    ...(withStatus ? [{ header: "Co-authorship", width: 16 }, { header: "Response date", width: 16 }] : [{ header: "Registry", width: 24 }]),
   ];
   for (const { author: a, status, responded_at } of rows) {
     ws.addRow([
@@ -25,7 +25,7 @@ export async function buildExcel(rows: ExcelRow[], withStatus: boolean): Promise
       ...Array.from({ length: maxAff }, (_, i) => a.affiliations[i] ?? ""),
       a.coi === "none" ? "None" : a.coi === "some" ? statementOf(a) || fullName(a) : "",
       a.verified_at ? new Date(a.verified_at) : null,
-      ...(withStatus ? [status ?? "", responded_at ? new Date(responded_at) : null] : []),
+      ...(withStatus ? [status ?? "", responded_at ? new Date(responded_at) : null] : [a.registries.join(", ")]),
     ]);
   }
   ws.getRow(1).font = { bold: true };

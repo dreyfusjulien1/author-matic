@@ -95,6 +95,22 @@ test("une ancienne sauvegarde reste utilisable quand une colonne est ajoutée", 
   await q("alter table authors drop column essai");
 });
 
+test("les fiches d'avant les registres sont TRIGISTRY, les nouvelles à choisir, et une sauvegarde garde les deux", async () => {
+  const id = await makeBackup("manual"), f = unpack((await readBackup(id))!.data);
+  assert.deepEqual(f.tables.authors[0].registries, []);
+  for (const a of f.tables.authors) delete a.registries; // sauvegarde faite avant l'ajout des registres
+  const { createHash } = await import("node:crypto"), names = ["authors", "studies", "study_authors", "changes"] as const;
+  f.hash = createHash("sha256").update(JSON.stringify([names.map((t) => f.tables[t]), f.settings])).digest("hex");
+  await q("update backups set data=$2 where id=$1", [id, gzipSync(JSON.stringify(f))]);
+  await restoreBackup(id, "Admin");
+  assert.deepEqual(await q("select distinct registries from authors"), [{ registries: ["TRIGISTRY"] }]);
+  await q("update authors set registries='[\"TRIGISTRY\",\"MITRACURE\"]' where id=$1", [ada]);
+  const both = await makeBackup("manual");
+  await q("update authors set registries='[]'");
+  await restoreBackup(both, "Admin");
+  assert.deepEqual(await q("select registries from authors where id=$1", [ada]), [{ registries: ["TRIGISTRY", "MITRACURE"] }]);
+});
+
 test("les vieilles sauvegardes sont triées, jamais la dernière bonne", async () => {
   await q("delete from backups");
   const old = await makeBackup("manual");

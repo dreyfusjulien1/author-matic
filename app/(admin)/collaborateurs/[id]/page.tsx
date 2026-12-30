@@ -6,6 +6,7 @@ import { centerList, companyList } from "@/lib/entries.ts";
 import { fullName, issuesOf } from "@/lib/names.ts";
 import { toProfile, type ResponseStatus } from "@/lib/types.ts";
 import { ArchiveButton, AuthorEditor, FlagButton, RestoreButton } from "@/components/AuthorEditor.tsx";
+import { AuthorRegistries } from "@/components/Registries.tsx";
 import { Status } from "@/components/Status.tsx";
 import { PersonalLink } from "@/components/PersonalLink.tsx";
 import { fmtDate } from "@/lib/dates.ts";
@@ -24,6 +25,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <div className="dash">
       <div className="card c8"><AuthorEditor version={`${a.updated_at}${a.verified_at}`} id={a.id} seen={a.updated_at} initial={toProfile(a)} companies={companies} centers={centers} /></div>
       <div className="c4 stack" style={{ alignContent: "start" }}>
+        <section className="card"><h2>Registres</h2><AuthorRegistries id={a.id} value={a.registries} /></section>
         <section className="card"><h2>Études</h2>{studies.length ? <ul className="feed">{studies.map((s) => <li key={s.id}><Link href={`/etudes/${s.id}`}>{s.title}</Link><Status s={s.status} /></li>)}</ul> : <p className="muted">Aucune étude.</p>}</section>
         {!a.archived && <section className="card stack"><div className="stack s"><h2 style={{ margin: 0 }}>Lien personnel</h2><p className="muted small">Pour que cette personne mette à jour sa fiche.</p></div><PersonalLink studyId={null} people={[{ id: a.id, name: fullName(a) }]} /></section>}
         <section className="card"><h2>Historique</h2><ul className="feed">{changes.map((c) => <li key={c.id}><span>{c.summary}</span><span className="muted">{fmtDate(c.at)}</span><p>{c.actor || SOURCE[c.source]}</p>{c.before && c.summary.startsWith("Modifié") && <div style={{ gridColumn: "1 / -1", marginLeft: -10 }}><RestoreButton id={c.id} /></div>}</li>)}</ul></section>

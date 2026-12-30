@@ -2,6 +2,7 @@ import { CARDIOLOGY, suggest, withCardiology } from "../lib/companies.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
+import { inRegistries } from "../lib/registries.ts";
 import { buildByline, buildConflicts } from "../lib/byline.ts";
 import { statementOf, NO_DRAFT, common, settle, splitCompanies } from "../lib/coi.ts";
 import { linkMail, maskEmail } from "../lib/mail.ts";
@@ -91,4 +92,13 @@ test("lien personnel : adresse masquée et email en anglais", () => {
   assert.ok(m.text.includes("https://example.org/a/abc") && m.html.includes('href="https://example.org/a/abc"'));
   assert.ok(m.html.includes("&lt;b&gt;") && !m.html.includes("<b>"));
   assert.ok(!/[éèàù]/.test(m.text + m.subject));
+});
+
+test("l'annexe d'une étude ne reprend que les investigateurs de son registre", () => {
+  const all = [{ n: 1, registries: ["TRIGISTRY"] }, { n: 2, registries: ["MITRACURE"] }, { n: 3, registries: ["TRIGISTRY", "MITRACURE"] }, { n: 4, registries: [] }];
+  const of = (c: string) => inRegistries(all, c).map((x) => x.n);
+  assert.deepEqual(of("TRIGISTRY"), [1, 3]);
+  assert.deepEqual(of("Mitracure"), [2, 3]);
+  assert.deepEqual(of("TRIGISTRY and MITRACURE"), [1, 2, 3]);
+  assert.deepEqual(of(""), [1, 2, 3, 4]);
 });

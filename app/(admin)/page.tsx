@@ -4,6 +4,7 @@ import { autoBackup, lastBackup } from "@/lib/backup.ts";
 import { q } from "@/lib/db.ts";
 import { getAllStudyAuthors, getAuthors, getStudies } from "@/lib/repo.ts";
 import { countries, FRESH_LABEL, freshness, fullName, issuesOf, kindsOf, type Freshness, type Kind } from "@/lib/names.ts";
+import { REGISTRIES } from "@/lib/registries.ts";
 import { Progress, tally } from "@/components/Status.tsx";
 import { fmtDate } from "@/lib/dates.ts";
 
@@ -57,6 +58,7 @@ export default async function Dashboard() {
         {top.map(([c, n]) => <Link className="hb" key={c} href={`/collaborateurs?country=${encodeURIComponent(c)}`} data-tip={pct(n)}><span>{c}</span><span className="num"><i style={{ width: `${(n / max) * 78}%` }} />{n}</span></Link>)}
         {rest.length > 0 && <div className="hb" data-tip={rest.map(([c, n]) => `${c} ${n}`).join(", ")} tabIndex={0}><span className="muted">{pl(rest.length, "autre")}</span><span className="num"><i style={{ width: `${(rest.reduce((t, x) => t + x[1], 0) / max) * 78}%`, background: "var(--f0)" }} />{rest.reduce((t, x) => t + x[1], 0)}</span></div>}</section>
       <div className="c4 stack" style={{ alignContent: "start", gap: 20 }}>
+        <section className="card"><h2>Registres</h2>{[...REGISTRIES.map((r): [string, string, number] => [r, r, authors.filter((a) => a.registries.includes(r)).length]), ["both", "Les deux", authors.filter((a) => a.registries.length > 1).length] as [string, string, number]].map(([k, l, n]) => <Link className="hb" key={k} href={`/collaborateurs?registry=${k}`} data-r={k} data-tip={pct(n)}><span>{l}</span><span className="num"><i style={{ width: `${(n / total) * 78}%` }} />{n}</span></Link>)}</section>
         <section className="card"><h2>Type de centre</h2>{KINDS.map(([k, l]) => <Link className="hb" key={k} href={`/collaborateurs?kind=${k}`} data-tip={pct(byKind.get(k) ?? 0)}><span>{l}</span><span className="num"><i style={{ width: `${((byKind.get(k) ?? 0) / total) * 100}%` }} />{byKind.get(k) ?? 0}</span></Link>)}</section>
         <section className="card"><h2>{toFix ? `${pl(toFix, "fiche")} à corriger` : "Rien à corriger"}</h2><div className="legend" style={{ marginTop: 0 }}>{[...issues].sort((a, b) => b[1] - a[1]).map(([l, n]) => <Link key={l} href={`/collaborateurs?issue=${encodeURIComponent(l)}`}><span className="grow">{l}</span><span className="num">{n}</span></Link>)}</div></section>
       </div>

@@ -2,12 +2,13 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { q, tx } from "@/lib/db.ts";
+import { q, tx, type Tx } from "@/lib/db.ts";
 import { closeSession, hashPassword, matches, newInvite, openSession, redeemInvite, requireAdmin, setupState, tooMany, type Admin } from "@/lib/auth.ts";
 import { baseUrl, studyAuthor } from "@/lib/portal.ts";
 import { newLink } from "@/lib/access.ts";
 import { mailState, sendMail } from "@/lib/send.ts";
 import { getAuthor, getSetting, setSetting } from "@/lib/repo.ts";
+import { isRegistry, registriesIn } from "@/lib/registries.ts";
 import { cleanProfile } from "@/lib/validate.ts";
 import { saveProfile, Stale } from "@/lib/save.ts";
 import { BadBackup, mailCopy, makeBackup, restoreBackup } from "@/lib/backup.ts";
@@ -105,11 +106,11 @@ export async function removeAdmin(id: string) {
 }
 
 // --- Collaborateurs
-export async function saveAuthor(id: string | null, input: unknown, verified: boolean, seen?: string): Promise<{ id?: string; error?: string }> {
+export async function saveAuthor(id: string | null, input: unknown, verified: boolean, seen?: string, registries: string[] = []): Promise<{ id?: string; error?: string }> {
   const me = await requireAdmin();
   try {
     const profile = cleanProfile(input);
-    const key = await tx((t) => saveProfile(t, id, profile, { source: "admin", verified, actor: me.name, seen }));
+    const key = await tx((t) => saveProfile(t, id, profile, { source: "admin", verified, actor: me.name, seen, registries: registries.filter(isRegistry) }));
     refresh();
     return { id: key };
   } catch (e) {
@@ -117,6 +118,16 @@ export async function saveAuthor(id: string | null, input: unknown, verified: bo
     console.error(e);
     return { error: "Enregistrement impossible. Vérifiez le nom et les liens d'intérêt." };
   }
+}
+/** Un collaborateur peut être dans plusieurs registres. */
+const enroll = (registry: string, ids: string[], t?: Tx) =>
+  q("update authors set registries = registries || to_jsonb($1::text) where id=any($2::uuid[]) and not registries ? $1", [registry, ids], t);
+export async function setRegistry(ids: string[], registry: string, on: boolean) {
+  await requireAdmin();
+  if (!isRegistry(registry)) return;
+  if (on) await enroll(registry, ids);
+  else await q("update authors set registries = registries - $1::text where id=any($2::uuid[])", [registry, ids]);
+  refresh();
 }
 export async function clearFlag(id: string) {
   await requireAdmin();
@@ -145,6 +156,9 @@ export async function createStudy(title: string, collective: string, ids: string
       "insert into studies (token, title, collective, mail_subject, mail_body) values ($1,$2,$3,$4,$5) returning id",
       [newToken(), title.trim(), collective.trim(), MAIL_SUBJECT, MAIL_BODY], t);
     for (const [i, a] of ids.entries()) await q("insert into study_authors (study_id, author_id, position) values ($1,$2,$3)", [s.id, a, i], t);
+    // Signer un article d'un registre, c'est en faire partie.
+    const [registry, other] = registriesIn(collective);
+    if (registry && !other) await enroll(registry, ids, t);
     return s.id;
   });
   refresh();
@@ -171,7 +185,9 @@ export async function setStudyAuthors(id: string, before: string[], ids: string[
   await requireAdmin();
   const keep = new Set(ids), had = new Set(before);
   await tx(async (t) => {
-    await q("select 1 from studies where id=$1 for update", [id], t);
+    const [s] = await q<{ collective: string }>("select collective from studies where id=$1 for update", [id], t);
+    const [registry, other] = registriesIn(s?.collective ?? "");
+    if (registry && !other) await enroll(registry, ids.filter((a) => !had.has(a)), t);
     for (const a of before) if (!keep.has(a)) await q("delete from study_authors where study_id=$1 and author_id=$2", [id, a], t);
     for (const a of ids) if (!had.has(a)) await q(
       `insert into study_authors (study_id, author_id, position) select $1,$2,coalesce(max(position),-1)+1 from study_authors where study_id=$1

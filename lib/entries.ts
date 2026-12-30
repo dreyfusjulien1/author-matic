@@ -9,7 +9,7 @@ export async function loadDirectory() {
   const by = new Map<string, string[]>();
   for (const l of links) if (l.status !== "declined") by.set(l.author_id, [...(by.get(l.author_id) ?? []), l.study_id]);
   const entries: Entry[] = authors.sort(byLastName).map((a) => ({
-    id: a.id, first: a.first_name, last: a.last_name, degrees: a.degrees, title: a.title, emails: validEmails(a.emails), countries: countries(a.country),
+    id: a.id, registries: a.registries, first: a.first_name, last: a.last_name, degrees: a.degrees, title: a.title, emails: validEmails(a.emails), countries: countries(a.country),
     center: a.center, kinds: kindsOf(a.group_type), coi: a.coi, companies: [...new Set(a.interests.map((i) => i.entity))], fresh: freshness(a.verified_at),
     verified_at: a.verified_at, studies: by.get(a.id) ?? [], affiliations: a.affiliations.join(" "),
     issues: issuesOf(a).map((i) => (i.code === "note" ? "Donnée à vérifier" : i.label)),

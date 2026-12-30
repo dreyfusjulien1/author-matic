@@ -6,6 +6,7 @@ import { buildAppendix, buildCoiDoc, buildTitlePage } from "@/lib/docs/word.ts";
 import { buildExcel } from "@/lib/docs/excel.ts";
 import { buildIcmje } from "@/lib/docs/icmje.ts";
 import { fold, validEmails } from "@/lib/names.ts";
+import { inRegistries } from "@/lib/registries.ts";
 import type { Author, Study, StudyAuthor } from "@/lib/types.ts";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -43,7 +44,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string; doc
   const authors = list.map((r) => r.author);
   const name = slug(study.title);
 
-  const appendix = async () => buildAppendix(url.searchParams.get("annexe") === "etude" ? authors : await getAuthors(), study.collective);
+  const appendix = async () => buildAppendix(url.searchParams.get("annexe") === "etude" ? authors : inRegistries(await getAuthors(), study.collective), study.collective);
   const excel = () => buildExcel(rows.filter((r) => r.status !== "declined").map((r) => ({ author: r.author, status: r.status, responded_at: r.responded_at })), true);
   const emails = () => authors.flatMap((a) => validEmails(a.emails)).join("; ");
 
