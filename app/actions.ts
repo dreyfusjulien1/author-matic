@@ -2,13 +2,14 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { q, tx, type Tx } from "@/lib/db.ts";
+import { q, tx } from "@/lib/db.ts";
 import { closeSession, hashPassword, matches, newInvite, openSession, redeemInvite, requireAdmin, setupState, tooMany, type Admin } from "@/lib/auth.ts";
 import { baseUrl, studyAuthor } from "@/lib/portal.ts";
 import { newLink } from "@/lib/access.ts";
 import { mailState, sendMail } from "@/lib/send.ts";
 import { getAuthor, getSetting, setSetting } from "@/lib/repo.ts";
-import { isRegistry, registriesIn } from "@/lib/registries.ts";
+import { isRegistry } from "@/lib/registries.ts";
+import { enroll, enrollFromStudy } from "@/lib/enroll.ts";
 import { cleanProfile } from "@/lib/validate.ts";
 import { saveProfile, Stale } from "@/lib/save.ts";
 import { BadBackup, mailCopy, makeBackup, restoreBackup } from "@/lib/backup.ts";
@@ -119,9 +120,6 @@ export async function saveAuthor(id: string | null, input: unknown, verified: bo
     return { error: "Enregistrement impossible. Vérifiez le nom et les liens d'intérêt." };
   }
 }
-/** Un collaborateur peut être dans plusieurs registres. */
-const enroll = (registry: string, ids: string[], t?: Tx) =>
-  q("update authors set registries = registries || to_jsonb($1::text) where id=any($2::uuid[]) and not registries ? $1", [registry, ids], t);
 export async function setRegistry(ids: string[], registry: string, on: boolean) {
   await requireAdmin();
   if (!isRegistry(registry)) return;
@@ -156,9 +154,7 @@ export async function createStudy(title: string, collective: string, ids: string
       "insert into studies (token, title, collective, mail_subject, mail_body) values ($1,$2,$3,$4,$5) returning id",
       [newToken(), title.trim(), collective.trim(), MAIL_SUBJECT, MAIL_BODY], t);
     for (const [i, a] of ids.entries()) await q("insert into study_authors (study_id, author_id, position) values ($1,$2,$3)", [s.id, a, i], t);
-    // Signer un article d'un registre, c'est en faire partie.
-    const [registry, other] = registriesIn(collective);
-    if (registry && !other) await enroll(registry, ids, t);
+    await enrollFromStudy(s.id, null, t);
     return s.id;
   });
   refresh();
@@ -167,11 +163,15 @@ export async function createStudy(title: string, collective: string, ids: string
 const FIELDS = ["title", "collective", "journal", "manuscript_number", "state", "mail_subject", "mail_body"] as const;
 export async function updateStudy(id: string, patch: Partial<Record<(typeof FIELDS)[number], string>>) {
   await requireAdmin();
-  for (const k of FIELDS) {
-    const v = patch[k];
-    if (v === undefined || (k === "title" && !v.trim())) continue;
-    await q(`update studies set ${k}=$2, updated_at=now() where id=$1`, [id, k === "mail_body" ? v : v.trim()]);
-  }
+  await tx(async (t) => {
+    const [s] = await q<{ collective: string }>("select collective from studies where id=$1 for update", [id], t);
+    for (const k of FIELDS) {
+      const v = patch[k];
+      if (v === undefined || (k === "title" && !v.trim())) continue;
+      await q(`update studies set ${k}=$2, updated_at=now() where id=$1`, [id, k === "mail_body" ? v : v.trim()], t);
+    }
+    if (s && patch.collective !== undefined && patch.collective.trim() !== s.collective) await enrollFromStudy(id, null, t);
+  });
   refresh();
 }
 export async function deleteStudy(id: string) {
@@ -185,14 +185,13 @@ export async function setStudyAuthors(id: string, before: string[], ids: string[
   await requireAdmin();
   const keep = new Set(ids), had = new Set(before);
   await tx(async (t) => {
-    const [s] = await q<{ collective: string }>("select collective from studies where id=$1 for update", [id], t);
-    const [registry, other] = registriesIn(s?.collective ?? "");
-    if (registry && !other) await enroll(registry, ids.filter((a) => !had.has(a)), t);
+    await q("select 1 from studies where id=$1 for update", [id], t);
     for (const a of before) if (!keep.has(a)) await q("delete from study_authors where study_id=$1 and author_id=$2", [id, a], t);
     for (const a of ids) if (!had.has(a)) await q(
       `insert into study_authors (study_id, author_id, position) select $1,$2,coalesce(max(position),-1)+1 from study_authors where study_id=$1
        on conflict (study_id, author_id) do update set position=excluded.position, status='pending', via='', responded_at=null, support='[]', snapshot=null
          where study_authors.status='declined' and study_authors.via='admin'`, [id, a], t);
+    await enrollFromStudy(id, ids.filter((a) => !had.has(a)), t);
   });
   refresh();
 }
@@ -211,6 +210,7 @@ export async function setResponse(id: string, authorId: string, status: Response
      responded_at=case when $3='pending' then null when via='author' and $3='confirmed' then responded_at else now() end
      where study_id=$1 and author_id=$2`, [id, authorId, status]);
   if (status === "confirmed") await q("update authors set needs_review=false where id=$1", [authorId]);
+  await enrollFromStudy(id, [authorId]);
   refresh();
 }
 export async function markSent(id: string) {

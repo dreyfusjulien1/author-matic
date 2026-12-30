@@ -29,8 +29,9 @@ export function StudyPicker({ entries, studies, study }: { entries: Entry[]; stu
       <label className="field grow" style={{ minWidth: 260 }}><span>Titre du manuscrit</span><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       <div className="field"><span>Registre</span><div className="seg" role="group" aria-label="Registre">{REGISTRIES.map((r) => <button key={r} type="button" aria-pressed={!other && group === r} onClick={() => { setOther(false); setGroup(r); }}>{r}</button>)}<button type="button" aria-pressed={other} onClick={() => { setOther(true); setGroup(""); }}>Autre</button></div></div>
       {other && <label className="field"><span>Nom du groupe</span><input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Facultatif" /></label>}</div>}
+    {registry && <p className="note info" style={{ marginBottom: 20 }}>Tout auteur choisi devient aussi collaborateur de {registry}, même s’il n’est aujourd’hui que dans {REGISTRIES.filter((r) => r !== registry).join(" ou ")}. Cliquez sur « Tous » pour voir tout le monde.</p>}
     <Directory key={registry ?? ""} preset={{ registry }} entries={entries} studies={studies} selected={sel} onSelect={setSel} dock={
-      <div className="dock" role="region" aria-label="Auteurs choisis"><strong className="num">{sel.size} auteur{sel.size > 1 ? "s" : ""}</strong>{outside > 0 && <span className="small">dont {outside} à ajouter à {registry}</span>}
+      <div className="dock" role="region" aria-label="Auteurs choisis"><strong className="num">{sel.size} auteur{sel.size > 1 ? "s" : ""}</strong>{outside > 0 && <span className="small">{outside} {outside > 1 ? "rejoindront" : "rejoindra"} {registry}</span>}
         {sel.size > 0 && <button className="btn s" onClick={() => setSel(new Set())}>Tout retirer</button>}
         <button className="btn main s" disabled={busy || !sel.size || (!study && !title.trim())} title={!study && !title.trim() ? "Indiquez d’abord le titre" : undefined} onClick={save}>{study ? "Enregistrer la liste" : "Créer l’étude"}</button></div>} />
   </>;
