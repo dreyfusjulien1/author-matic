@@ -12,6 +12,7 @@ export async function loadDirectory() {
     id: a.id, registries: a.registries, first: a.first_name, last: a.last_name, degrees: a.degrees, title: a.title, emails: validEmails(a.emails), countries: countries(a.country),
     center: a.center, kinds: kindsOf(a.group_type), coi: a.coi, companies: [...new Set(a.interests.map((i) => i.entity))], fresh: freshness(a.verified_at),
     verified_at: a.verified_at, studies: by.get(a.id) ?? [], affiliations: a.affiliations.join(" "),
+    orcid: a.orcid ? (a.orcid_auto ? "auto" : "yes") : a.orcid_hints.length ? "hint" : "no",
     issues: issuesOf(a).map((i) => (i.code === "note" ? "Donnée à vérifier" : i.label)),
   }));
   return { entries, studies: Object.fromEntries(studies.map((s) => [s.id, s.title])) };

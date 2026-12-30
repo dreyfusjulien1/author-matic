@@ -96,4 +96,8 @@ create table if not exists backups (
 );
 create index if not exists backups_at on backups(at desc);
 alter table changes add column if not exists actor text not null default '';
+alter table authors add column if not exists orcid text not null default '';
+alter table authors add column if not exists orcid_auto boolean not null default false;
+alter table authors add column if not exists orcid_checked timestamptz;
+alter table authors add column if not exists orcid_hints jsonb not null default '[]';
 `;

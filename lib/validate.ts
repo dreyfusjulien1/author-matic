@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanOrcid } from "./orcid.ts";
 import type { Profile, Support } from "./types.ts";
 
 const text = (max: number) => z.string().trim().max(max);
@@ -11,6 +12,7 @@ const profile = z.object({
   country: text(100), center: text(200), group_type: z.number().int().min(1).max(7).nullable(),
   affiliations: z.array(text(500)).max(10).transform((a) => a.filter(Boolean)),
   coi: z.enum(["unknown", "none", "some"]), interests: z.array(interest).max(600), coi_statement: text(6000),
+  orcid: text(100).refine((s) => cleanOrcid(s) !== null).transform((s) => cleanOrcid(s)!).optional(),
 });
 const support = z.array(z.object({ entity: text(200).min(1), comment: text(500) })).max(50);
 

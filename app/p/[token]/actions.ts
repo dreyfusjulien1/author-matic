@@ -1,10 +1,13 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { q, tx } from "@/lib/db.ts";
 import { fold, validEmails } from "@/lib/names.ts";
 import { baseUrl, IN_STUDY, resolveToken, studyAuthor } from "@/lib/portal.ts";
 import { saveProfile } from "@/lib/save.ts";
+import { findOrcidsQuietly } from "@/lib/orcid-fill.ts";
 import { currentAuthor, findLink, forget, LINK_DAYS, newLink, remember, tooManyMails } from "@/lib/access.ts";
+import { langOf } from "@/lib/langs.ts";
 import { linkMail, maskEmail } from "@/lib/mail.ts";
 import { sendMail } from "@/lib/send.ts";
 import { getAuthor } from "@/lib/repo.ts";
@@ -35,7 +38,7 @@ export async function requestLink(token: string, authorId: string): Promise<Link
   if (!to.length) return { state: "noemail" };
   if (await tooManyMails(a.id)) return { state: "wait" };
   const link = `${await baseUrl()}/a/${await newLink(a.id, scope.study?.id ?? null)}`;
-  const ok = await sendMail({ to, ...linkMail({ name: [a.title, a.last_name].filter(Boolean).join(" "), title: scope.study?.title ?? "", collective: scope.study?.collective ?? "", link, days: LINK_DAYS }) });
+  const ok = await sendMail({ to, ...linkMail({ first: a.first_name, last: a.last_name, rank: a.title, title: scope.study?.title ?? "", collective: scope.study?.collective ?? "", link, days: LINK_DAYS }, langOf(a.country)) });
   return ok ? { state: "sent", to: to.map(maskEmail) } : { state: "failed" };
 }
 export const leave = async () => { await forget(); };
@@ -60,6 +63,7 @@ export async function submitPortal(
       return { id };
     });
     if (!authorId) { const made = await newLink(out.id, null); await remember(made, (await findLink(made))!.until); }
+    after(() => findOrcidsQuietly(out.id));
     revalidatePath("/", "layout");
     return { ok: true, ...out };
   } catch (e) {

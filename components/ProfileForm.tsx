@@ -1,40 +1,41 @@
 "use client";
 import { useRef, useState } from "react";
-import type { Center, Profile } from "@/lib/types.ts";
+import type { Center, OrcidHint, Profile } from "@/lib/types.ts";
 import { CATEGORIES, NO_DRAFT, linksKey, settle, statementOf } from "@/lib/coi.ts";
 import { groupOf, kindsOf, norm, type Kind } from "@/lib/names.ts";
+import { cleanOrcid } from "@/lib/orcid.ts";
 import { Disclosures } from "./Disclosures.tsx";
-import { CenterInput, Degrees, Field, Help } from "./fields.tsx";
+import { CenterInput, Degrees, Field, Help, Orcid } from "./fields.tsx";
 import { Icon } from "./ui.tsx";
 
 const T = {
   en: {
-    you: "You", first: "First name", last: "Last name", title: "Title", degrees: "Degrees", emails: "Email", country: "Country", center: "Center", type: "Your center’s activity",
+    you: "You", first: "First name", last: "Last name", title: "Title", degrees: "Degrees", emails: "Email", country: "Country", center: "Center", type: "Patient population at your center",
     kinds: { medical: "Medical", surgical: "Surgical", transcatheter: "Transcatheter" },
     aff: "Affiliations", addAff: "Add an affiliation", used: "Already used by colleagues from this center. Click to add:", remove: "Remove",
     coi: "Disclosures", ask: "In the past 36 months, have you had any of these with a company or organization related to your field?", exact: "Read the exact ICMJE wording",
     phrase: "How it will read in the manuscript",
-    errAsk: "Please answer the disclosure question.", errCompany: "You ticked a type of link: please add the company, or untick it.", errType: "You added a company: please tick at least one type of link, or remove it.",
+    errOrcid: "This ORCID iD is not valid. Please check its 16 digits, or leave it empty.", errAsk: "Please answer the disclosure question.", errCompany: "You ticked a type of link: please add the company, or untick it.", errType: "You added a company: please tick at least one type of link, or remove it.",
     h: {
       first: "As it should be printed. Add a middle initial if you publish with one, e.g. Rebecca T.", last: "As it should be printed in the author list, accents included.",
       degrees: "Printed after your name in the author list. Choose “Other” if yours is not listed.", emails: "Where we write to you about manuscripts. Separate several addresses with a semicolon.",
-      center: "Short name of your hospital. If it is already in the list, click it and the country is filled in for you.", country: "Country of your center.",
-      type: "What your center does for these patients. Select all that apply.", title: "Not printed in the author list.",
+      center: "Short name of your hospital. If it is already in the list, click it and the country is filled in for you.", country: "Country of your center.", orcid: "Your personal researcher identifier, asked by most journals. Leave it empty if you do not have one.",
+      type: "The type of patients your center treats. Select all that apply.", title: "Not printed in the author list.",
       aff: "One box per affiliation, exactly as it should be printed: department, hospital, city, country. Put the main one first.",
       coi: "This fills in your ICMJE form. If you are unsure whether to mention a link, mention it.",
     },
   },
   fr: {
-    you: "Identité", first: "Prénom", last: "Nom", title: "Titre", degrees: "Diplômes", emails: "Email", country: "Pays", center: "Centre", type: "Type de centre",
+    you: "Identité", first: "Prénom", last: "Nom", title: "Titre", degrees: "Diplômes", emails: "Email", country: "Pays", center: "Centre", type: "Type de population par centre",
     kinds: { medical: "Médical", surgical: "Chirurgical", transcatheter: "Transcathéter" },
     aff: "Affiliations", addAff: "Ajouter une affiliation", used: "Déjà utilisées dans ce centre. Cliquez pour ajouter :", remove: "Retirer",
     coi: "Liens d’intérêt", ask: "Liens des 36 derniers mois avec une entreprise ou un organisme du domaine", exact: "Lire le texte exact de l’ICMJE",
     phrase: "Phrase qui paraîtra dans le manuscrit",
-    errAsk: "Indiquez si l’auteur a des liens d’intérêt.", errCompany: "Un type de lien est coché : ajoutez l’entreprise, ou décochez-le.", errType: "Une entreprise est ajoutée : cochez au moins un type de lien, ou retirez-la.",
+    errOrcid: "Cet ORCID n’est pas valide. Vérifiez ses 16 chiffres, ou laissez la case vide.", errAsk: "Indiquez si l’auteur a des liens d’intérêt.", errCompany: "Un type de lien est coché : ajoutez l’entreprise, ou décochez-le.", errType: "Une entreprise est ajoutée : cochez au moins un type de lien, ou retirez-la.",
     h: {
       first: "Tel qu’imprimé, avec l’initiale du deuxième prénom si l’auteur publie ainsi, ex. Rebecca T.", last: "Tel qu’imprimé dans la liste des auteurs, avec les accents.",
       degrees: "Imprimés après le nom. Choisissez « Autre » s’ils ne sont pas dans la liste.", emails: "Plusieurs adresses : séparez-les par un point-virgule.",
-      center: "Nom court de l’hôpital. S’il existe déjà, cliquez dessus : le pays et le type se remplissent.", country: "Pays du centre.",
+      center: "Nom court de l’hôpital. S’il existe déjà, cliquez dessus : le pays et le type de population se remplissent.", country: "Pays du centre.", orcid: "Identifiant personnel du chercheur, demandé par la plupart des revues. Laissez vide s’il n’en a pas.",
       type: "Plusieurs choix possibles.", title: "Non imprimé dans la liste des auteurs.",
       aff: "Une case par affiliation, telle qu’imprimée : service, hôpital, ville, pays. La principale en premier.",
       coi: "Sert à remplir l’ICMJE et le paragraphe de conflits d’intérêts.",
@@ -43,9 +44,9 @@ const T = {
 };
 let seq = 0;
 
-export function ProfileForm({ initial, lang, companies = [], centers = [], submit, onSubmit, children, after, busy }: {
+export function ProfileForm({ initial, lang, companies = [], centers = [], submit, onSubmit, children, after, busy, orcid }: {
   initial: Profile; lang: "en" | "fr"; companies?: string[]; centers?: Center[]; submit: string; busy?: boolean;
-  onSubmit: (p: Profile) => void; children?: React.ReactNode; after?: React.ReactNode;
+  onSubmit: (p: Profile) => void; children?: React.ReactNode; after?: React.ReactNode; orcid?: { auto: boolean; hints: OrcidHint[]; action?: React.ReactNode };
 }) {
   const t = T[lang], en = lang === "en", alert = useRef<HTMLParagraphElement>(null);
   const [p, setP] = useState(initial);
@@ -71,10 +72,12 @@ export function ProfileForm({ initial, lang, companies = [], centers = [], submi
   function send(e: React.FormEvent) {
     e.preventDefault();
     if (settled.missing) return fail(settled.missing === "company" ? t.errCompany : t.errType);
+    const id = cleanOrcid(p.orcid ?? "");
+    if (id === null) return fail(t.errOrcid);
     if (en && coi === "unknown") return fail(t.errAsk);
     setError("");
     setRows(interests); setDraft(NO_DRAFT);
-    onSubmit({ ...p, coi, coi_statement, affiliations: affs.map((a) => a.text.trim()).filter(Boolean), interests });
+    onSubmit({ ...p, orcid: id, coi, coi_statement, affiliations: affs.map((a) => a.text.trim()).filter(Boolean), interests });
   }
   return (
     <form onSubmit={send} className="stack l">
@@ -88,6 +91,7 @@ export function ProfileForm({ initial, lang, companies = [], centers = [], submi
           <Field label={t.center} help={t.h.center}>{(id) => <CenterInput id={id} lang={lang} centers={centers} value={p.center} onChange={(v) => setP({ ...p, center: v })}
             onPick={(c) => setP({ ...p, center: c.name, country: c.country || p.country, group_type: p.group_type ?? c.group_type })} />}</Field>
           <Field label={t.country} help={t.h.country}>{(id) => <input id={id} className="input" required={en} value={p.country} onChange={set("country")} autoComplete="country-name" />}</Field>
+          <Field label="ORCID" help={t.h.orcid}>{(id) => <Orcid id={id} lang={lang} value={p.orcid ?? ""} found={orcid?.auto ? initial.orcid : ""} hints={orcid?.hints ?? []} action={orcid?.action} onChange={(orcid) => setP({ ...p, orcid })} />}</Field>
         </div>
         <div className="row wrap" style={{ gap: 24, alignItems: "flex-start" }}>
           <div className="field" role="group" aria-label={t.type}><div className="lab"><span>{t.type}</span><Help text={t.h.type} about={t.type} /></div><div className="chips">

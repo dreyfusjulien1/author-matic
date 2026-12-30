@@ -45,7 +45,7 @@ export function issuesOf(a: Author): Issue[] {
   if (a.needs_review) out.push({ code: "review", label: "Nouvelle fiche à valider" });
   if (!mails.length) out.push({ code: "noemail", label: "Email manquant" });
   else if (validEmails(a.emails).length < mails.length) out.push({ code: "bademail", label: "Email invalide" });
-  if (!a.registries.length) out.push({ code: "registry", label: "Registre à choisir" });
+  if (!a.registries.length) out.push({ code: "registry", label: "Projet de recherche à choisir" });
   if (!a.country) out.push({ code: "country", label: "Pays manquant" });
   if (!a.affiliations.length) out.push({ code: "aff", label: "Affiliation manquante" });
   if (!a.degrees) out.push({ code: "degrees", label: "Titres manquants" });

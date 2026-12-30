@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { q, tx } from "@/lib/db.ts";
 import { closeSession, hashPassword, matches, newInvite, openSession, redeemInvite, requireAdmin, setupState, tooMany, type Admin } from "@/lib/auth.ts";
 import { baseUrl, studyAuthor } from "@/lib/portal.ts";
@@ -12,6 +13,7 @@ import { isRegistry } from "@/lib/registries.ts";
 import { enroll, enrollFromStudy } from "@/lib/enroll.ts";
 import { cleanProfile } from "@/lib/validate.ts";
 import { saveProfile, Stale } from "@/lib/save.ts";
+import { findOrcidsQuietly } from "@/lib/orcid-fill.ts";
 import { BadBackup, mailCopy, makeBackup, restoreBackup } from "@/lib/backup.ts";
 import { MAIL_BODY, MAIL_SUBJECT } from "@/lib/mail.ts";
 import type { Change, ResponseStatus } from "@/lib/types.ts";
@@ -112,6 +114,7 @@ export async function saveAuthor(id: string | null, input: unknown, verified: bo
   try {
     const profile = cleanProfile(input);
     const key = await tx((t) => saveProfile(t, id, profile, { source: "admin", verified, actor: me.name, seen, registries: registries.filter(isRegistry) }));
+    after(() => findOrcidsQuietly(key));
     refresh();
     return { id: key };
   } catch (e) {
@@ -125,6 +128,12 @@ export async function setRegistry(ids: string[], registry: string, on: boolean) 
   if (!isRegistry(registry)) return;
   if (on) await enroll(registry, ids);
   else await q("update authors set registries = registries - $1::text where id=any($2::uuid[])", [registry, ids]);
+  refresh();
+}
+/** L'administrateur a vérifié que l'ORCID trouvé automatiquement est bien celui de cette personne. */
+export async function confirmOrcid(id: string) {
+  await requireAdmin();
+  await q("update authors set orcid_auto=false where id=$1", [id]);
   refresh();
 }
 export async function clearFlag(id: string) {

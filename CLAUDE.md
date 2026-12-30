@@ -10,8 +10,10 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - Next.js (App Router), React, TypeScript, CSS simple dans `app/globals.css`.
 - `lib/db.ts` : Neon si `DATABASE_URL` existe (en ligne), sinon Postgres embarqué dans `data/pg`.
 - `lib/schema.ts` : tables. Appliqué automatiquement au démarrage : n'ajouter que des instructions rejouables (`if not exists`), jamais de suppression.
-- `lib/registries.ts` : registres (TRIGISTRY, MITRACURE), une couleur chacun dans `globals.css`. Champ `registries` de la fiche, réglé par les administrateurs seulement, hors de ce que l'auteur certifie.
+- `lib/registries.ts` : projets de recherche (TRIGISTRY, MITRACURE), appelés « registres » dans le code mais jamais à l'écran, une couleur chacun dans `globals.css`. Champ `registries` de la fiche, réglé par les administrateurs seulement, hors de ce que l'auteur certifie.
 - `lib/auth.ts` : un compte par administrateur, invitations à usage unique. Le premier compte se crée seulement en local.
+- `lib/langs.ts` : emails dans la langue du pays de l'auteur (français, allemand, italien, espagnol, néerlandais, portugais), sinon anglais. La page auteur reste en anglais.
+- `lib/orcid.ts` et `lib/orcid-fill.ts` : ORCID cherché par nom dans le répertoire public, une seule fois par fiche. Rempli tout seul seulement si même nom et même établissement, sinon proposé. Seuls le prénom et le nom sont envoyés à ORCID.
 - `lib/docs/` : documents Word et Excel.
 - `lib/backup.ts` : sauvegardes de la base (Réglages), chaque nuit par Vercel (`vercel.json`), gardées dans la table `backups`. Une nouvelle table importante doit être ajoutée à `TABLES`.
 - En ligne : https://author-matic.vercel.app (Vercel et Neon sur les comptes de Julien, région Frankfurt). Republié à chaque envoi sur `main`.
@@ -39,3 +41,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - 2026-12-30 : sauvegarde automatique chaque nuit, restauration en un clic et ajout d'un fichier de sauvegarde dans Réglages. Copie hebdomadaire vers le Gmail du site, à activer par un administrateur. Les comptes et mots de passe n'y sont pas. Le code, lui, est gardé par GitHub et Vercel.
 - 2026-12-30 : registres TRIGISTRY et MITRACURE. Cases dans la liste des collaborateurs, filtre, sélection groupée, export Excel, études par registre. Fiches existantes placées dans TRIGISTRY ; une fiche créée par son auteur attend un choix (« Sans registre »). L'annexe d'une étude liste les investigateurs de son registre, plus toute la base. Tout auteur d'une étude rejoint automatiquement son registre, sans quitter l'autre (`lib/enroll.ts`).
 - 2026-12-30 : 110 investigateurs MITRACURE ajoutés en ligne (85 nouvelles fiches, 25 déjà dans TRIGISTRY), sans étude ni bouton d’import, en passant par une sauvegarde complétée puis restaurée (Réglages). Liens d’intérêt ajoutés, jamais retirés.
+- 2026-12-30 : « Registres » devient « Projets de recherche », « Type de centre » devient « Type de population par centre ». Filtres : seulement les pays présents dans le projet affiché, avec leur nombre. Emails selon le pays, avec un envoi par langue dans l'étude (onglet Envoi). ORCID sur les fiches, dans l'Excel et sur la page auteur (facultatif).

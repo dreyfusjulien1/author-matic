@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return <main className="portal stack l" lang="en">
     <header className="stack"><div className="brand" style={{ color: "var(--ink-2)" }}>Author<sup>matic</sup></div>
       {scope.study ? <div className="stack s"><p className="muted">{scope.study.collective ? `${scope.study.collective} manuscript` : "Manuscript"}</p><h1 className="title">{scope.study.title}</h1></div> : <h1 className="title">Your author profile</h1>}</header>
-    <Portal key={`${a ?? ""}`} token={token} companies={companies} centers={centers} study={!!scope.study} expired={!!expired} ready={mailState() !== "absent"} isNew={isNew} author={author ? { id: author.id, profile: toProfile(author) } : null}
+    <Portal key={`${a ?? ""}`} token={token} companies={companies} centers={centers} study={!!scope.study} expired={!!expired} ready={mailState() !== "absent"} isNew={isNew} author={author ? { id: author.id, profile: toProfile(author), orcid: { auto: author.orcid_auto, hints: author.orcid_hints } } : null}
       answer={row ? { status: row.status, support: row.support } : null} />
   </main>;
 }

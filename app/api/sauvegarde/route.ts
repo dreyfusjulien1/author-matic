@@ -1,10 +1,13 @@
+import { after } from "next/server";
 import { currentAdmin } from "@/lib/auth.ts";
 import { addFile, autoBackup, BadBackup, MAX_FILE } from "@/lib/backup.ts";
+import { findOrcidsQuietly } from "@/lib/orcid-fill.ts";
 
 export const dynamic = "force-dynamic";
 
 /** Appelé chaque nuit par Vercel (vercel.json). Sans danger s'il est appelé par un inconnu : au plus une sauvegarde par jour, et rien n'est renvoyé. */
 export async function GET() {
+  after(() => findOrcidsQuietly());
   try { await autoBackup(); } catch (e) {
     console.error("Sauvegarde automatique :", e);
     return new Response("Sauvegarde impossible", { status: 500 });

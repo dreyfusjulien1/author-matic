@@ -11,32 +11,34 @@ import { Copy, fmt, Icon, Kinds } from "./ui.tsx";
 
 export type Entry = {
   id: string; registries: string[]; first: string; last: string; degrees: string; title: string; emails: string[]; countries: string[]; center: string;
-  kinds: Kind[]; coi: Coi; companies: string[]; fresh: Freshness; verified_at: string | null; studies: string[]; issues: string[]; affiliations: string;
+  kinds: Kind[]; coi: Coi; companies: string[]; fresh: Freshness; verified_at: string | null; studies: string[]; issues: string[]; affiliations: string; orcid: "yes" | "auto" | "hint" | "no";
 };
-type FacetId = "country" | "kind" | "center" | "fresh" | "coi" | "company" | "study" | "title" | "issue";
+type FacetId = "country" | "kind" | "center" | "fresh" | "coi" | "company" | "study" | "title" | "orcid" | "issue";
 export type Preset = Partial<Record<FacetId | "registry", string>>;
 type Picks = Partial<Record<FacetId, Record<string, "in" | "out">>>;
 
 const COI: Record<Coi, string> = { none: "Aucun lien", some: "Liens déclarés", unknown: "Non renseigné" };
+const ORCID: Record<Entry["orcid"], string> = { yes: "Renseigné", auto: "Trouvé, à vérifier", hint: "Proposition à choisir", no: "Manquant" };
 const KIND: Record<Kind, string> = { medical: "Médical", surgical: "Chirurgical", transcatheter: "Transcathéter" };
 const FACETS: { id: FacetId; label: string; get: (e: Entry) => string[]; name?: (v: string) => string; open?: boolean; order?: string[] }[] = [
   { id: "country", label: "Pays", get: (e) => e.countries, open: true },
-  { id: "kind", label: "Type de centre", get: (e) => e.kinds, name: (v) => KIND[v as Kind], open: true, order: ["medical", "surgical", "transcatheter"] },
+  { id: "kind", label: "Type de population par centre", get: (e) => e.kinds, name: (v) => KIND[v as Kind], open: true, order: ["medical", "surgical", "transcatheter"] },
   { id: "center", label: "Centre", get: (e) => (e.center ? [e.center] : []) },
   { id: "fresh", label: "Dernière actualisation", get: (e) => [e.fresh], name: (v) => FRESH_LABEL[v as Freshness], open: true, order: ["fresh", "aging", "stale", "never"] },
   { id: "coi", label: "Liens d’intérêt", get: (e) => [e.coi], name: (v) => COI[v as Coi], order: ["none", "some", "unknown"] },
   { id: "company", label: "Entreprise", get: (e) => e.companies },
   { id: "study", label: "Étude", get: (e) => e.studies },
   { id: "title", label: "Titre", get: (e) => [...(e.title ? [e.title] : []), ...e.degrees.split(",").map((d) => d.trim()).filter(Boolean)] },
+  { id: "orcid", label: "ORCID", get: (e) => [e.orcid], name: (v) => ORCID[v as Entry["orcid"]], order: ["yes", "auto", "hint", "no"] },
   { id: "issue", label: "À corriger", get: (e) => e.issues },
 ];
 
-/** Le choix du registre est au-dessus de la liste : c'est le premier tri, et celui de l'export. */
+/** Le choix du projet de recherche est au-dessus de la liste : c'est le premier tri, et celui de l'export. */
 const SCOPES: [string, string, (e: Entry) => boolean][] = [
   ["", "Tous", () => true],
   ...REGISTRIES.map((r): [string, string, (e: Entry) => boolean] => [r, r, (e) => e.registries.includes(r)]),
   ["both", "Les deux", (e) => e.registries.length > 1],
-  ["none", "Sans registre", (e) => !e.registries.length],
+  ["none", "Sans projet", (e) => !e.registries.length],
 ];
 
 export function useDirectory(entries: Entry[], preset: Preset) {
@@ -69,14 +71,15 @@ export function useDirectory(entries: Entry[], preset: Preset) {
 function Facet({ f, counts, picks, set, names }: { f: (typeof FACETS)[number]; counts: Map<string, number>; picks: Record<string, "in" | "out">; set: (p: Record<string, "in" | "out">) => void; names: Record<string, string> }) {
   const [all, setAll] = useState(false), [find, setFind] = useState("");
   const label = (v: string) => f.name?.(v) ?? names[v] ?? v;
-  const values = [...counts.keys()].sort((a, b) => f.order ? f.order.indexOf(a) - f.order.indexOf(b) : counts.get(b)! - counts.get(a)! || label(a).localeCompare(label(b), "fr"));
+  // Une longue liste ne montre que ce qui existe dans le projet affiché ; un choix déjà coché reste visible.
+  const values = [...counts.keys()].filter((v) => f.order || counts.get(v) || picks[v]).sort((a, b) => f.order ? f.order.indexOf(a) - f.order.indexOf(b) : counts.get(b)! - counts.get(a)! || label(a).localeCompare(label(b), "fr"));
   const long = values.length > 8;
   const shown = find ? values.filter((v) => fold(label(v)).includes(fold(find))).slice(0, 30) : all ? values : values.filter((v, i) => i < 7 || picks[v]);
   const toggle = (v: string, s: "in" | "out") => { const next = { ...picks }; if (next[v] === s) delete next[v]; else next[v] = s; set(next); };
   if (!values.length) return null;
   return (
     <details open={f.open || Object.keys(picks).length > 0}>
-      <summary>{f.label}<Icon n="down" /></summary>
+      <summary><span>{f.label}{f.id === "country" && <span className="total num"><span className="sr"> : </span>{values.filter((v) => counts.get(v)).length}</span>}</span><Icon n="down" /></summary>
       {long && <input className="input" style={{ minHeight: 32, padding: "3px 10px", margin: "6px 0", fontSize: 14 }} placeholder={`Chercher parmi ${values.length}`} aria-label={`Chercher : ${f.label}`} value={find} onChange={(e) => setFind(e.target.value)} />}
       {shown.map((v) => (
         <div className="facet" key={v} data-s={picks[v]}>
@@ -107,7 +110,7 @@ export function Directory({ entries, studies, preset = {}, selected, onSelect, d
         {FACETS.map((f) => <Facet key={f.id} f={f} counts={d.counts[f.id]} names={studies} picks={d.picks[f.id] ?? {}} set={(p) => d.setPicks({ ...d.picks, [f.id]: p })} />)}
       </aside>
       <div className="stack">
-        <div className="scopes" role="group" aria-label="Registre">{SCOPES.filter(([k]) => k !== "none" || d.scope === "none" || entries.some((e) => !e.registries.length)).map(([k, l]) =>
+        <div className="scopes" role="group" aria-label="Projet de recherche">{SCOPES.filter(([k]) => k !== "none" || d.scope === "none" || entries.some((e) => !e.registries.length)).map(([k, l]) =>
           <button key={k} data-r={k || undefined} aria-pressed={d.scope === k} onClick={() => { d.setScope(k); onScope?.(k); }}><span>{l}</span><b className="num">{d.scopes[k]}</b></button>)}</div>
         <div className="row wrap"><div className="search grow" style={{ minWidth: 200 }}><Icon n="search" /><input className="input" type="search" placeholder="Nom, hôpital, ville, email" aria-label="Rechercher" value={d.query} onChange={(e) => d.setQuery(e.target.value)} /></div>
           <span className="muted num" role="status">{rows.length} sur {entries.length}</span>
@@ -147,13 +150,13 @@ export function Browse({ entries: saved, studies, preset }: { entries: Entry[]; 
     setDone(undoing ? null : { text: `${who} : ${on ? "ajout à" : "retrait de"} ${r}`, undo: () => change(next, r, !on, true) });
     start(async () => {
       try { await setRegistry(moved.map((e) => e.id), r, on); }
-      catch { setNow((n) => { const m = { ...n }; moved.forEach((e) => delete m[e.id]); return m; }); setDone({ text: "Le registre n’a pas été enregistré. Réessayez." }); }
+      catch { setNow((n) => { const m = { ...n }; moved.forEach((e) => delete m[e.id]); return m; }); setDone({ text: "Le projet de recherche n’a pas été enregistré. Réessayez." }); }
     });
   };
   return <>
     <Directory entries={entries} studies={studies} preset={preset} selected={sel} onSelect={setSel} onRegistry={change} onScope={setScope} dock={sel.size > 0 && (
     <div className="dock" role="region" aria-label="Sélection"><strong className="num">{sel.size} sélectionné{sel.size > 1 ? "s" : ""}</strong>
-      <details className="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}><summary className="btn s">Registre</summary><div>{REGISTRIES.map((r) => { const n = chosen.filter((e) => e.registries.includes(r)).length; return (
+      <details className="menu" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}><summary className="btn s">Projet de recherche</summary><div>{REGISTRIES.map((r) => { const n = chosen.filter((e) => e.registries.includes(r)).length; return (
         <div key={r} className="row between"><span><span className="tag reg" data-r={r}>{r}</span><span className="muted small num">{n} sur {sel.size}</span></span>
           <span className="row" style={{ gap: 6 }}><button className="btn s" disabled={n === sel.size} onClick={() => change(chosen, r, true)}>Ajouter</button><button className="btn ghost s" disabled={!n} onClick={() => change(chosen, r, false)}>Retirer</button></span></div>); })}</div></details>
       <button className="btn main s" onClick={() => { sessionStorage.setItem("am_pick", JSON.stringify({ ids: [...sel], registry: scope })); router.push("/etudes/nouvelle"); }}>Créer une étude</button>

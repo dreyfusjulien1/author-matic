@@ -144,3 +144,5 @@ th.regcol, td.regcol { text-align: center; padding-inline: 6px; } th.regcol { co
 @media (max-width: 560px) { .scopes > * { padding: 7px 12px; min-height: 40px; font-size: 14px; } }
 @media (max-width: 560px) { .dock { left: 12px; right: 12px; width: auto; translate: none; animation: none; } .dock .menu { position: static; } .menu > div { left: 0; right: 0; width: auto; max-width: none; bottom: calc(100% + 8px); } .toast[data-up] { bottom: 160px; } }
 .studyrow .tag.reg:not([data-r]) { background: var(--bg); color: var(--ink-2); }
+.filters summary .total { margin-left: 8px; padding: 1px 7px; border-radius: 6px; background: var(--line); color: var(--ink-2); font-size: 13px; font-weight: 550; }
+.warnink { color: var(--amber); }

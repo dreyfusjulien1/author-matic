@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { declineStudy, leave, requestLink, searchAuthors, submitPortal, type Hit, type LinkAnswer } from "@/app/p/[token]/actions.ts";
 import { CERTIFICATION } from "@/lib/coi.ts";
 import { validEmails } from "@/lib/names.ts";
-import type { Center, Profile, ResponseStatus, Support } from "@/lib/types.ts";
+import type { Center, OrcidHint, Profile, ResponseStatus, Support } from "@/lib/types.ts";
 import { Help } from "./fields.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 import { Icon } from "./ui.tsx";
 
 const EMPTY: Profile = { title: "", first_name: "", last_name: "", degrees: "", emails: "", country: "", center: "", group_type: null, affiliations: [], coi: "unknown", interests: [], coi_statement: "" };
 
-type Props = { token: string; study: boolean; companies: string[]; centers: Center[]; author: { id: string; profile: Profile } | null; answer: { status: ResponseStatus; support: Support[] } | null };
+type Props = { token: string; study: boolean; companies: string[]; centers: Center[]; author: { id: string; profile: Profile; orcid: { auto: boolean; hints: OrcidHint[] } } | null; answer: { status: ResponseStatus; support: Support[] } | null };
 
 export function Portal({ isNew, expired, ready, ...props }: Props & { isNew: boolean; expired: boolean; ready: boolean }) {
   if (!props.author && !isNew) return <Finder token={props.token} study={props.study} expired={expired} ready={ready} />;
@@ -80,7 +80,7 @@ function Flow({ token, study, companies, centers, author, answer }: Props) {
   return <div className="stack">
     <div className="row wrap between"><p>{author ? "Check your details, correct what has changed, then confirm at the bottom of the page." : "Fill in your details, then confirm at the bottom of the page."}</p><button type="button" className="btn ghost s" style={{ marginLeft: -10 }} disabled={busy} onClick={() => run(async () => { await leave(); router.push(`/p/${token}`); router.refresh(); })}>This is not me</button></div>
     {answer?.status === "confirmed" && <p className="note info">You have already confirmed. You can still make changes and confirm again.</p>}
-    <div className="card"><ProfileForm lang="en" initial={profile} companies={companies} centers={centers} busy={busy} submit={busy ? "Saving…" : study ? "Confirm" : "Save my profile"} onSubmit={send}
+    <div className="card"><ProfileForm lang="en" initial={profile} orcid={author?.orcid} companies={companies} centers={centers} busy={busy} submit={busy ? "Saving…" : study ? "Confirm" : "Save my profile"} onSubmit={send}
       after={study && author && answer && <button type="button" className="btn ghost" disabled={busy} onClick={() => { if (confirm("Decline co-authorship of this manuscript?")) run(async () => { if (await declineStudy(token, author.id)) to("declined"); else setError("Something went wrong. Please try again."); }); }}>I do not wish to be a co-author</button>}>
       {study && <section className="group"><div className="lab"><h2>Support for this manuscript</h2><Help about="Support for this manuscript" text="Anything that helped this work since it was first planned: funding, study materials, medical writing, article processing charges. No time limit." /></div>
         <p>Did you receive any support for this manuscript, such as funding, study materials, medical writing or publication fees?</p>

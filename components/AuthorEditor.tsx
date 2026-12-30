@@ -1,22 +1,22 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { archiveAuthor, clearFlag, restoreVersion, saveAuthor } from "@/app/actions.ts";
-import type { Center, Profile } from "@/lib/types.ts";
+import { archiveAuthor, clearFlag, confirmOrcid, restoreVersion, saveAuthor } from "@/app/actions.ts";
+import type { Center, OrcidHint, Profile } from "@/lib/types.ts";
 import { RegistryChoice } from "./Registries.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
 
-export function AuthorEditor({ id, initial, companies, centers, version = "", seen }: { id: string | null; initial: Profile; companies: string[]; centers: Center[]; version?: string; seen?: string }) {
+export function AuthorEditor({ id, initial, companies, centers, version = "", seen, orcid }: { id: string | null; initial: Profile; companies: string[]; centers: Center[]; version?: string; seen?: string; orcid?: { auto: boolean; hints: OrcidHint[] } }) {
   const router = useRouter();
   const [busy, start] = useTransition(), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null), [verified, setVerified] = useState(false), [regs, setRegs] = useState<string[]>([]);
-  return <ProfileForm key={version} initial={initial} lang="fr" companies={companies} centers={centers} busy={busy} submit={busy ? "Enregistrement…" : id ? "Enregistrer" : "Créer la fiche"}
+  return <ProfileForm key={version} initial={initial} orcid={orcid && { ...orcid, action: id && <button type="button" className="btn s" disabled={busy} onClick={() => start(() => confirmOrcid(id))}>C’est bien cette personne</button> }} lang="fr" companies={companies} centers={centers} busy={busy} submit={busy ? "Enregistrement…" : id ? "Enregistrer" : "Créer la fiche"}
     onSubmit={(p) => start(async () => {
       const r = await saveAuthor(id, p, verified, seen, regs);
       if (r.error) return setMsg({ ok: false, text: r.error });
       setVerified(false);
       if (!id) router.push(`/collaborateurs/${r.id}`); else setMsg({ ok: true, text: "Fiche enregistrée." });
     })}>
-    {!id && <div className="field"><span>Registres</span><RegistryChoice value={regs} onChange={(r, on) => setRegs(on ? [...regs, r] : regs.filter((x) => x !== r))} /></div>}
+    {!id && <div className="field"><span>Projets de recherche</span><RegistryChoice value={regs} onChange={(r, on) => setRegs(on ? [...regs, r] : regs.filter((x) => x !== r))} /></div>}
     <label className="row"><input type="checkbox" checked={verified} onChange={(e) => setVerified(e.target.checked)} />L’auteur m’a confirmé ces informations (met à jour la date d’actualisation)</label>
     {msg && <p className={msg.ok ? "note info" : "note err"} role="status">{msg.text}</p>}
   </ProfileForm>;

@@ -9,7 +9,7 @@ export function StudyPicker({ entries, studies, study }: { entries: Entry[]; stu
   const router = useRouter();
   const [sel, setSel] = useState(new Set(study?.authors ?? []));
   const [title, setTitle] = useState(""), [group, setGroup] = useState(study?.collective ?? "TRIGISTRY"), [other, setOther] = useState(false);
-  // La liste s'ouvre sur le registre de l'étude ; un autre choix reste possible au-dessus d'elle.
+  // La liste s'ouvre sur le projet de recherche de l'étude ; un autre choix reste possible au-dessus d'elle.
   const inGroup = other ? [] : registriesIn(group), registry = inGroup.length === 1 ? inGroup[0] : undefined;
   const outside = registry ? entries.filter((e) => sel.has(e.id) && !e.registries.includes(registry)).length : 0;
   const [busy, start] = useTransition();
@@ -27,7 +27,7 @@ export function StudyPicker({ entries, studies, study }: { entries: Entry[]; stu
   return <>
     {!study && <div className="card row wrap" style={{ alignItems: "end", gap: 16, marginBottom: 28 }}>
       <label className="field grow" style={{ minWidth: 260 }}><span>Titre du manuscrit</span><input className="input" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <div className="field"><span>Registre</span><div className="seg" role="group" aria-label="Registre">{REGISTRIES.map((r) => <button key={r} type="button" aria-pressed={!other && group === r} onClick={() => { setOther(false); setGroup(r); }}>{r}</button>)}<button type="button" aria-pressed={other} onClick={() => { setOther(true); setGroup(""); }}>Autre</button></div></div>
+      <div className="field"><span>Projet de recherche</span><div className="seg" role="group" aria-label="Projet de recherche">{REGISTRIES.map((r) => <button key={r} type="button" aria-pressed={!other && group === r} onClick={() => { setOther(false); setGroup(r); }}>{r}</button>)}<button type="button" aria-pressed={other} onClick={() => { setOther(true); setGroup(""); }}>Autre</button></div></div>
       {other && <label className="field"><span>Nom du groupe</span><input className="input" value={group} onChange={(e) => setGroup(e.target.value)} placeholder="Facultatif" /></label>}</div>}
     {registry && <p className="note info" style={{ marginBottom: 20 }}>Tout auteur choisi devient aussi collaborateur de {registry}, même s’il n’est aujourd’hui que dans {REGISTRIES.filter((r) => r !== registry).join(" ou ")}. Cliquez sur « Tous » pour voir tout le monde.</p>}
     <Directory key={registry ?? ""} preset={{ registry }} entries={entries} studies={studies} selected={sel} onSelect={setSel} dock={

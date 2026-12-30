@@ -5,6 +5,7 @@ import type { Profile, ResponseStatus, Study } from "@/lib/types.ts";
 import { buildByline, buildConflicts } from "@/lib/byline.ts";
 import { byLastName, fullName, withDegrees } from "@/lib/names.ts";
 import { registriesIn } from "@/lib/registries.ts";
+import { LANGS, langOf, type Lang } from "@/lib/langs.ts";
 import { fillMail } from "@/lib/mail.ts";
 import { deleteStudy, markSent, renewToken, reorderAuthors, setResponse, updateStudy } from "@/app/actions.ts";
 import { Copy, fmt, Icon } from "./ui.tsx";
@@ -63,11 +64,18 @@ function Authors({ study, rows }: { study: Study; rows: StudyRow[] }) {
 function Mail({ study, rows, link, isLocal, fill }: { study: Study; rows: StudyRow[]; link: string; isLocal: boolean; fill: Parameters<typeof fillMail>[1] }) {
   const [who, setWho] = useState<"all" | "pending">(study.sent_at ? "pending" : "all");
   const [subject, setSubject] = useState(study.mail_subject), [body, setBody] = useState(study.mail_body), [edit, setEdit] = useState(false), [busy, start] = useTransition();
-  const list = rows.filter((r) => r.status === "pending" || (who === "all" && r.status === "confirmed")), mails = [...new Set(list.flatMap((r) => r.emails))], without = list.filter((r) => !r.emails.length);
+  const all = rows.filter((r) => r.status === "pending" || (who === "all" && r.status === "confirmed")), count = (l: Lang) => all.filter((r) => langOf(r.profile.country) === l).length;
+  const langs = (Object.keys(LANGS) as Lang[]).filter(count).sort((a, b) => count(b) - count(a));
+  // « one » : un seul message en anglais pour tous. Sinon, une langue à la fois.
+  const [pick, setPick] = useState<Lang | "one" | null>(null), lang: Lang | "one" = pick && (pick === "one" || langs.includes(pick)) ? pick : langs[0] ?? "one", used: Lang = lang === "one" ? "en" : lang, own = used === "en";
+  const show = own ? { subject, body } : LANGS[used].study, text = { subject: fillMail(show.subject, fill, used), body: fillMail(show.body, fill, used) };
+  const list = lang === "one" ? all : all.filter((r) => langOf(r.profile.country) === lang), mails = [...new Set(list.flatMap((r) => r.emails))], without = list.filter((r) => !r.emails.length);
   return <div className="dash">
     <div className="c5 stack" style={{ alignContent: "start" }}>
       <section className="card stack"><h2 style={{ margin: 0 }}>Destinataires</h2>
         <div className="seg" style={{ justifySelf: "start" }}><button aria-pressed={who === "all"} onClick={() => setWho("all")}>Tous</button><button aria-pressed={who === "pending"} onClick={() => setWho("pending")}>Sans réponse</button></div>
+        {langs.length > 1 && <div className="field"><span>Langue</span><div className="chips">{langs.map((l) => <button key={l} type="button" className="chip" aria-pressed={lang === l} onClick={() => { setPick(l); setEdit(false); }}>{LANGS[l].name} <span className="num">{count(l)}</span></button>)}<button type="button" className="chip" aria-pressed={lang === "one"} onClick={() => { setPick("one"); setEdit(false); }}>Tous en anglais <span className="num">{all.length}</span></button></div>
+          {lang !== "one" && <span className="muted small">Selon le pays de chacun. {langs.length} envois à faire, un par langue.</span>}</div>}
         <textarea className="input small" rows={6} readOnly aria-label="Adresses" value={mails.join("; ")} />
         <div className="row between"><span className="muted small num">{mails.length} adresses</span><Copy text={mails.join("; ")} label="Copier" /></div>
         {without.length > 0 && <p className="note">Sans email valide : {without.map((r) => fullName(r.profile)).join(", ")}</p>}</section>
@@ -80,9 +88,9 @@ function Mail({ study, rows, link, isLocal, fill }: { study: Study; rows: StudyR
         <PersonalLink studyId={study.id} people={rows.map((r) => ({ id: r.id, name: `${fullName(r.profile)}${r.emails.length ? "" : " (sans email)"}` }))} /></section>
     </div>
     <section className="card c7 stack"><div className="row between"><h2 style={{ margin: 0, fontSize: 16 }}>Message</h2>
-      {edit ? <button className="btn main s" disabled={busy} onClick={() => start(async () => { await updateStudy(study.id, { mail_subject: subject, mail_body: body }); setEdit(false); })}>Enregistrer</button> : <span className="row" style={{ gap: 8 }}><button className="btn ghost s" onClick={() => setEdit(true)}>Modifier</button><Copy text={fillMail(subject, fill)} label="Copier l’objet" /><Copy text={fillMail(body, fill)} label="Copier le message" /></span>}</div>
+      {edit ? <button className="btn main s" disabled={busy} onClick={() => start(async () => { await updateStudy(study.id, { mail_subject: subject, mail_body: body }); setEdit(false); })}>Enregistrer</button> : <span className="row" style={{ gap: 8 }}>{own && <button className="btn ghost s" onClick={() => setEdit(true)}>Modifier</button>}<Copy key={`o${lang}`} text={text.subject} label="Copier l’objet" /><Copy key={`m${lang}`} text={text.body} label="Copier le message" /></span>}</div>
       {edit ? <><input className="input" aria-label="Objet" value={subject} onChange={(e) => setSubject(e.target.value)} /><textarea className="input" rows={18} aria-label="Message" value={body} onChange={(e) => setBody(e.target.value)} /><p className="muted small">Remplacés automatiquement : {"{titre}"}, {"{collectif}"}, {"{lien}"}</p></>
-        : <><strong>{fillMail(subject, fill)}</strong><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{fillMail(body, fill)}</p></>}
+        : <><strong lang={used}>{text.subject}</strong><p lang={used} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{text.body}</p>{!own && <p className="muted small">Traduction du message habituel. Un changement fait au message anglais n’y est pas repris.</p>}</>}
       <div className="row wrap" style={{ borderTop: "1px solid var(--line)", paddingTop: 16 }}><button className="btn" disabled={busy} onClick={() => start(() => markSent(study.id))}><Icon n="check" />Je viens de l’envoyer</button>{study.sent_at && <span className="muted">Dernier envoi : {fmt(study.sent_at)}</span>}</div></section>
   </div>;
 }
@@ -115,7 +123,7 @@ function Info({ study }: { study: Study }) {
   const [busy, start] = useTransition(), [saved, setSaved] = useState(false);
   return <div className="card stack l" style={{ maxWidth: 760 }}><form className="stack" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; start(async () => { await updateStudy(study.id, f); setSaved(true); setTimeout(() => setSaved(false), 1800); }); }}>
     <label className="field"><span>Titre du manuscrit</span><textarea className="input" name="title" rows={2} required defaultValue={study.title} /></label>
-    <div className="grid2"><label className="field"><span>Registre ou groupe</span><input className="input" name="collective" defaultValue={study.collective} /><span className="muted small">Si vous mettez TRIGISTRY ou MITRACURE, les auteurs de l’étude rejoignent ce registre.</span></label><label className="field"><span>Numéro de manuscrit</span><input className="input" name="manuscript_number" defaultValue={study.manuscript_number} /></label><label className="field"><span>Revue</span><input className="input" name="journal" defaultValue={study.journal} /></label></div>
+    <div className="grid2"><label className="field"><span>Projet de recherche ou groupe</span><input className="input" name="collective" defaultValue={study.collective} /><span className="muted small">Si vous mettez TRIGISTRY ou MITRACURE, les auteurs de l’étude rejoignent ce projet.</span></label><label className="field"><span>Numéro de manuscrit</span><input className="input" name="manuscript_number" defaultValue={study.manuscript_number} /></label><label className="field"><span>Revue</span><input className="input" name="journal" defaultValue={study.journal} /></label></div>
     <div><button className="btn main" disabled={busy}>{saved ? "Enregistré" : "Enregistrer"}</button></div></form>
     <div className="row wrap" style={{ borderTop: "1px solid var(--line)", paddingTop: 18 }}><button className="btn" disabled={busy} onClick={() => start(() => updateStudy(study.id, { state: study.state === "active" ? "done" : "active" }))}>{study.state === "active" ? "Marquer comme terminée" : "Rouvrir l’étude"}</button><span className="muted small grow">{study.state === "active" ? "Le lien des auteurs sera désactivé." : ""}</span>
       <button className="btn ghost danger" disabled={busy} onClick={() => { if (confirm("Supprimer définitivement cette étude et les réponses reçues ? Les fiches des collaborateurs sont conservées.")) start(() => deleteStudy(study.id)); }}>Supprimer</button></div></div>;

@@ -1,7 +1,9 @@
 "use client";
 import { useId, useState } from "react";
 import { fold } from "@/lib/names.ts";
-import type { Center } from "@/lib/types.ts";
+import { Icon } from "./ui.tsx";
+import { cleanOrcid, orcidUrl } from "@/lib/orcid.ts";
+import type { Center, OrcidHint } from "@/lib/types.ts";
 
 /** Pastille « i » : l'aide apparaît au survol, au clavier et au toucher. */
 export function Help({ text, about }: { text: string; about: string }) {
@@ -48,4 +50,19 @@ export function CenterInput({ id, value, centers, lang, onChange, onPick }: { id
     {show && <ul id={`${id}-l`} role="listbox" aria-label={lang === "en" ? "Known centers" : "Centres enregistrés"}>{hits.map((c, i) => (
       <li key={c.name} id={`${id}-${i}`} role="option" aria-selected={i === at} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(c)}><strong>{c.name}</strong><span>{c.country}</span></li>))}</ul>}
   </div>;
+}
+
+const O = {
+  en: { found: "Found from your name and hospital. Please check that it is yours.", hints: "Is one of these you? Click to add it:", none: "no institution listed", see: "Open this ORCID record", find: "Find or create my ORCID iD" },
+  fr: { found: "Trouvé automatiquement (même nom, même établissement), à vérifier.", hints: "Même nom sur orcid.org. Cliquez si c’est cette personne :", none: "aucun établissement indiqué", see: "Voir la page ORCID", find: "Chercher sur orcid.org" },
+};
+/** ORCID : saisi, trouvé automatiquement (`found`), ou à choisir parmi les personnes du même nom. */
+export function Orcid({ id, value, found, hints, lang, action, onChange }: { id: string; value: string; found?: string; hints: OrcidHint[]; lang: "en" | "fr"; action?: React.ReactNode; onChange: (v: string) => void }) {
+  const t = O[lang], ok = cleanOrcid(value), link = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
+  return <>
+    <input id={id} className="input num" value={value} placeholder="0000-0000-0000-0000" autoComplete="off" onChange={(e) => onChange(e.target.value)} onBlur={() => ok && onChange(ok)} />
+    {ok ? <div className="small row wrap" style={{ gap: "4px 12px" }}>{found === ok && <span className="warnink">{t.found}</span>}{link(orcidUrl(ok), t.see)}{found === ok && action}</div>
+      : !value.trim() && (hints.length ? <div className="stack s"><p className="muted small">{t.hints}</p><ul className="sugg">{hints.map((h) => <li key={h.orcid} className="row"><button type="button" className="grow" onClick={() => onChange(h.orcid)}><Icon n="plus" /><span>{h.name} <span className="muted small">{h.places.join(", ") || t.none}</span></span></button><span className="small">{link(orcidUrl(h.orcid), lang === "en" ? "See" : "Voir")}</span></li>)}</ul></div>
+        : <p className="small">{link("https://orcid.org/orcid-search/search", t.find)}</p>)}
+  </>;
 }
