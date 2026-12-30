@@ -11,9 +11,10 @@ import { mailState, sendMail } from "@/lib/send.ts";
 import { getAuthor, getSetting, setSetting } from "@/lib/repo.ts";
 import { isRegistry } from "@/lib/registries.ts";
 import { enroll, enrollFromStudy } from "@/lib/enroll.ts";
-import { cleanProfile } from "@/lib/validate.ts";
+import { cleanProfile, cleanWho } from "@/lib/validate.ts";
+import { lookup, type Answer } from "@/lib/orcid-search.ts";
 import { saveProfile, Stale } from "@/lib/save.ts";
-import { findOrcidsQuietly } from "@/lib/orcid-fill.ts";
+import { findOrcidQuietly } from "@/lib/orcid-fill.ts";
 import { BadBackup, mailCopy, makeBackup, restoreBackup } from "@/lib/backup.ts";
 import { MAIL_BODY, MAIL_SUBJECT } from "@/lib/mail.ts";
 import type { Change, ResponseStatus } from "@/lib/types.ts";
@@ -114,7 +115,7 @@ export async function saveAuthor(id: string | null, input: unknown, verified: bo
   try {
     const profile = cleanProfile(input);
     const key = await tx((t) => saveProfile(t, id, profile, { source: "admin", verified, actor: me.name, seen, registries: registries.filter(isRegistry) }));
-    after(() => findOrcidsQuietly(key));
+    after(() => findOrcidQuietly(key));
     refresh();
     return { id: key };
   } catch (e) {
@@ -129,6 +130,11 @@ export async function setRegistry(ids: string[], registry: string, on: boolean) 
   if (on) await enroll(registry, ids);
   else await q("update authors set registries = registries - $1::text where id=any($2::uuid[])", [registry, ids]);
   refresh();
+}
+/** Bouton « Chercher l'ORCID » : répond tout de suite, sans rien enregistrer. */
+export async function searchOrcidNow(input: unknown): Promise<Answer | null> {
+  await requireAdmin();
+  try { return await lookup(cleanWho(input)); } catch (e) { console.error("Recherche ORCID :", e); return null; }
 }
 /** L'administrateur a vérifié que l'ORCID trouvé automatiquement est bien celui de cette personne. */
 export async function confirmOrcid(id: string) {

@@ -14,6 +14,8 @@ const profile = z.object({
   coi: z.enum(["unknown", "none", "some"]), interests: z.array(interest).max(600), coi_statement: text(6000),
   orcid: text(100).refine((s) => cleanOrcid(s) !== null).transform((s) => cleanOrcid(s)!).optional(),
 });
+const who = profile.pick({ first_name: true, last_name: true, emails: true, country: true, center: true, affiliations: true });
+export const cleanWho = (input: unknown) => who.parse(input);
 const support = z.array(z.object({ entity: text(200).min(1), comment: text(500) })).max(50);
 
 export function cleanProfile(input: unknown): Profile {

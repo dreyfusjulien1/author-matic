@@ -4,6 +4,7 @@ import { addFile, autoBackup, BadBackup, MAX_FILE } from "@/lib/backup.ts";
 import { findOrcidsQuietly } from "@/lib/orcid-fill.ts";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 /** Appelé chaque nuit par Vercel (vercel.json). Sans danger s'il est appelé par un inconnu : au plus une sauvegarde par jour, et rien n'est renvoyé. */
 export async function GET() {

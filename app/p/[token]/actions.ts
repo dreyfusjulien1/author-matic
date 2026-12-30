@@ -5,7 +5,7 @@ import { q, tx } from "@/lib/db.ts";
 import { fold, validEmails } from "@/lib/names.ts";
 import { baseUrl, IN_STUDY, resolveToken, studyAuthor } from "@/lib/portal.ts";
 import { saveProfile } from "@/lib/save.ts";
-import { findOrcidsQuietly } from "@/lib/orcid-fill.ts";
+import { findOrcidQuietly } from "@/lib/orcid-fill.ts";
 import { currentAuthor, findLink, forget, LINK_DAYS, newLink, remember, tooManyMails } from "@/lib/access.ts";
 import { langOf } from "@/lib/langs.ts";
 import { linkMail, maskEmail } from "@/lib/mail.ts";
@@ -63,7 +63,7 @@ export async function submitPortal(
       return { id };
     });
     if (!authorId) { const made = await newLink(out.id, null); await remember(made, (await findLink(made))!.until); }
-    after(() => findOrcidsQuietly(out.id));
+    after(() => findOrcidQuietly(out.id));
     revalidatePath("/", "layout");
     return { ok: true, ...out };
   } catch (e) {

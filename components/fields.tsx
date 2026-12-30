@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { useId, useState, useTransition } from "react";
 import { fold } from "@/lib/names.ts";
 import { Icon } from "./ui.tsx";
 import { cleanOrcid, orcidUrl } from "@/lib/orcid.ts";
@@ -53,16 +53,21 @@ export function CenterInput({ id, value, centers, lang, onChange, onPick }: { id
 }
 
 const O = {
-  en: { found: "Found from your name and hospital. Please check that it is yours.", hints: "Is one of these you? Click to add it:", none: "no institution listed", see: "Open this ORCID record", find: "Find or create my ORCID iD" },
-  fr: { found: "Trouvé automatiquement (même nom, même établissement), à vérifier.", hints: "Même nom sur orcid.org. Cliquez si c’est cette personne :", none: "aucun établissement indiqué", see: "Voir la page ORCID", find: "Chercher sur orcid.org" },
+  en: { found: "Found automatically. Please check that it is yours.", hints: "Is one of these you? Click to add it:", none: "no institution listed", see: "Open this ORCID record", find: "Find or create my ORCID iD" },
+  fr: { found: "Trouvé automatiquement, à vérifier.", hints: "Même nom sur orcid.org. Cliquez si c’est cette personne :", none: "aucun établissement indiqué", see: "Voir la page ORCID", find: "Ouvrir orcid.org" },
 };
-/** ORCID : saisi, trouvé automatiquement (`found`), ou à choisir parmi les personnes du même nom. */
-export function Orcid({ id, value, found, hints, lang, action, onChange }: { id: string; value: string; found?: string; hints: OrcidHint[]; lang: "en" | "fr"; action?: React.ReactNode; onChange: (v: string) => void }) {
+/** ORCID : saisi, trouvé automatiquement (`found`), cherché avec le bouton (`search`, administrateurs), ou à choisir parmi les personnes du même nom. */
+export function Orcid({ id, value, found, hints: known, lang, action, search, onChange }: { id: string; value: string; found?: string; hints: OrcidHint[]; lang: "en" | "fr"; action?: React.ReactNode; search?: () => Promise<{ sure: string; hints: OrcidHint[] } | null>; onChange: (v: string) => void }) {
   const t = O[lang], ok = cleanOrcid(value), link = (href: string, text: string) => <a href={href} target="_blank" rel="noreferrer">{text}</a>;
+  const [busy, start] = useTransition(), [got, setGot] = useState<{ sure: string; hints: OrcidHint[] } | "ko" | null>(null);
+  const hints = got && got !== "ko" ? got.hints : known, fresh = got && got !== "ko" ? got.sure : "";
+  const run = search && (() => start(async () => { const r = await search().catch(() => null); setGot(r ?? "ko"); if (r?.sure) onChange(r.sure); }));
   return <>
     <input id={id} className="input num" value={value} placeholder="0000-0000-0000-0000" autoComplete="off" onChange={(e) => onChange(e.target.value)} onBlur={() => ok && onChange(ok)} />
-    {ok ? <div className="small row wrap" style={{ gap: "4px 12px" }}>{found === ok && <span className="warnink">{t.found}</span>}{link(orcidUrl(ok), t.see)}{found === ok && action}</div>
-      : !value.trim() && (hints.length ? <div className="stack s"><p className="muted small">{t.hints}</p><ul className="sugg">{hints.map((h) => <li key={h.orcid} className="row"><button type="button" className="grow" onClick={() => onChange(h.orcid)}><Icon n="plus" /><span>{h.name} <span className="muted small">{h.places.join(", ") || t.none}</span></span></button><span className="small">{link(orcidUrl(h.orcid), lang === "en" ? "See" : "Voir")}</span></li>)}</ul></div>
-        : <p className="small">{link("https://orcid.org/orcid-search/search", t.find)}</p>)}
+    {ok ? <div className="small row wrap" style={{ gap: "4px 12px" }}>{(found === ok || fresh === ok) && <span className="warnink">{t.found}</span>}{link(orcidUrl(ok), t.see)}{found === ok && action}</div>
+      : !value.trim() && <>
+        {hints.length > 0 && <div className="stack s"><p className="muted small">{t.hints}</p><ul className="sugg">{hints.map((h) => <li key={h.orcid} className="row"><button type="button" className="grow" onClick={() => onChange(h.orcid)}><Icon n="plus" /><span>{h.name} <span className="muted small">{h.places.join(", ") || t.none}</span></span></button><span className="small">{link(orcidUrl(h.orcid), lang === "en" ? "See" : "Voir")}</span></li>)}</ul></div>}
+        {got && !hints.length && <p className="muted small" role="status">{got === "ko" ? "La recherche n’a pas répondu. Réessayez dans un instant." : "Personne de ce nom n’a été trouvé."}</p>}
+        <div className="small row wrap" style={{ gap: "4px 12px" }}>{run && <button type="button" className="btn s" disabled={busy} onClick={run}>{busy ? "Recherche…" : "Chercher l’ORCID"}</button>}{(run || !hints.length) && link("https://orcid.org/orcid-search/search", t.find)}</div></>}
   </>;
 }

@@ -29,7 +29,6 @@ export type Author = Profile & {
   orcid: string;
   /** Trouvé tout seul, et confirmé par personne pour l'instant. */
   orcid_auto: boolean;
-  orcid_checked: string | null;
   orcid_hints: OrcidHint[];
   center_raw: string;
   note: string;

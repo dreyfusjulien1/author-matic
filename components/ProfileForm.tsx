@@ -46,7 +46,7 @@ let seq = 0;
 
 export function ProfileForm({ initial, lang, companies = [], centers = [], submit, onSubmit, children, after, busy, orcid }: {
   initial: Profile; lang: "en" | "fr"; companies?: string[]; centers?: Center[]; submit: string; busy?: boolean;
-  onSubmit: (p: Profile) => void; children?: React.ReactNode; after?: React.ReactNode; orcid?: { auto: boolean; hints: OrcidHint[]; action?: React.ReactNode };
+  onSubmit: (p: Profile) => void; children?: React.ReactNode; after?: React.ReactNode; orcid?: { auto: boolean; hints: OrcidHint[]; action?: React.ReactNode; search?: (p: Profile) => Promise<{ sure: string; hints: OrcidHint[] } | null> };
 }) {
   const t = T[lang], en = lang === "en", alert = useRef<HTMLParagraphElement>(null);
   const [p, setP] = useState(initial);
@@ -91,7 +91,7 @@ export function ProfileForm({ initial, lang, companies = [], centers = [], submi
           <Field label={t.center} help={t.h.center}>{(id) => <CenterInput id={id} lang={lang} centers={centers} value={p.center} onChange={(v) => setP({ ...p, center: v })}
             onPick={(c) => setP({ ...p, center: c.name, country: c.country || p.country, group_type: p.group_type ?? c.group_type })} />}</Field>
           <Field label={t.country} help={t.h.country}>{(id) => <input id={id} className="input" required={en} value={p.country} onChange={set("country")} autoComplete="country-name" />}</Field>
-          <Field label="ORCID" help={t.h.orcid}>{(id) => <Orcid id={id} lang={lang} value={p.orcid ?? ""} found={orcid?.auto ? initial.orcid : ""} hints={orcid?.hints ?? []} action={orcid?.action} onChange={(orcid) => setP({ ...p, orcid })} />}</Field>
+          <Field label="ORCID" help={t.h.orcid}>{(id) => <Orcid id={id} lang={lang} value={p.orcid ?? ""} found={orcid?.auto ? initial.orcid : ""} hints={orcid?.hints ?? []} action={orcid?.action} search={orcid?.search && p.first_name.trim() && p.last_name.trim() ? () => orcid.search!({ ...p, affiliations: affs.map((a) => a.text.trim()).filter(Boolean) }) : undefined} onChange={(orcid) => setP((now) => ({ ...now, orcid }))} />}</Field>
         </div>
         <div className="row wrap" style={{ gap: 24, alignItems: "flex-start" }}>
           <div className="field" role="group" aria-label={t.type}><div className="lab"><span>{t.type}</span><Help text={t.h.type} about={t.type} /></div><div className="chips">

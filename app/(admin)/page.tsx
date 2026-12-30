@@ -13,6 +13,8 @@ const pl = (n: number, one: string, many = one + "s") => `${n} ${n > 1 ? many : 
 const FRESH: [Freshness, string][] = [["fresh", "var(--f1)"], ["aging", "var(--f2)"], ["stale", "var(--f3)"], ["never", "var(--f0)"]];
 const KINDS: [Kind, string][] = [["transcatheter", "Transcathéter"], ["surgical", "Chirurgical"], ["medical", "Médical"]];
 
+/** Laisse le temps à la recherche des ORCID, qui se fait après l'affichage. */
+export const maxDuration = 300;
 export default async function Dashboard() {
   after(() => autoBackup().catch((e) => console.error("Sauvegarde automatique :", e)).then(() => findOrcidsQuietly()));
   const [authors, studies, links, feed, saved] = await Promise.all([getAuthors(), getStudies(), getAllStudyAuthors(),

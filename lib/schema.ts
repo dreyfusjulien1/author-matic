@@ -100,4 +100,5 @@ alter table authors add column if not exists orcid text not null default '';
 alter table authors add column if not exists orcid_auto boolean not null default false;
 alter table authors add column if not exists orcid_checked timestamptz;
 alter table authors add column if not exists orcid_hints jsonb not null default '[]';
+alter table authors add column if not exists orcid_level smallint not null default 0;
 `;

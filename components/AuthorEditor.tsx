@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { archiveAuthor, clearFlag, confirmOrcid, restoreVersion, saveAuthor } from "@/app/actions.ts";
+import { archiveAuthor, clearFlag, confirmOrcid, searchOrcidNow, restoreVersion, saveAuthor } from "@/app/actions.ts";
 import type { Center, OrcidHint, Profile } from "@/lib/types.ts";
 import { RegistryChoice } from "./Registries.tsx";
 import { ProfileForm } from "./ProfileForm.tsx";
@@ -9,7 +9,7 @@ import { ProfileForm } from "./ProfileForm.tsx";
 export function AuthorEditor({ id, initial, companies, centers, version = "", seen, orcid }: { id: string | null; initial: Profile; companies: string[]; centers: Center[]; version?: string; seen?: string; orcid?: { auto: boolean; hints: OrcidHint[] } }) {
   const router = useRouter();
   const [busy, start] = useTransition(), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null), [verified, setVerified] = useState(false), [regs, setRegs] = useState<string[]>([]);
-  return <ProfileForm key={version} initial={initial} orcid={orcid && { ...orcid, action: id && <button type="button" className="btn s" disabled={busy} onClick={() => start(() => confirmOrcid(id))}>C’est bien cette personne</button> }} lang="fr" companies={companies} centers={centers} busy={busy} submit={busy ? "Enregistrement…" : id ? "Enregistrer" : "Créer la fiche"}
+  return <ProfileForm key={version} initial={initial} orcid={{ auto: false, hints: [], ...orcid, search: searchOrcidNow, action: id && <button type="button" className="btn s" disabled={busy} onClick={() => start(() => confirmOrcid(id))}>C’est bien cette personne</button> }} lang="fr" companies={companies} centers={centers} busy={busy} submit={busy ? "Enregistrement…" : id ? "Enregistrer" : "Créer la fiche"}
     onSubmit={(p) => start(async () => {
       const r = await saveAuthor(id, p, verified, seen, regs);
       if (r.error) return setMsg({ ok: false, text: r.error });

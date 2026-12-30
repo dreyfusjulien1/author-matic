@@ -46,7 +46,7 @@ export async function saveProfile(
     await q(
       `update authors set title=$1, first_name=$2, last_name=$3, degrees=$4, emails=$5, country=$6, center=$7, group_type=$8,
        affiliations=$9::text::jsonb, coi=$10, interests=$11::text::jsonb, coi_statement=$12, orcid=$13,
-       orcid_auto=orcid_auto and orcid=$13 and not $16, orcid_checked=case when $13='' and orcid<>'' then coalesce(orcid_checked, now()) when $13='' and (first_name<>$2 or last_name<>$3) then null else orcid_checked end,
+       orcid_auto=orcid_auto and orcid=$13 and not $16, orcid_level=case when first_name<>$2 or last_name<>$3 or center<>$7 or affiliations<>$9::text::jsonb then 0 else orcid_level end,
        center_raw=case when center=$7 and group_type is not distinct from $8 then center_raw else '' end,
        updated_at=case when $14 then now() else updated_at end where id=$15`,
       [...values, changed.length > 0, id, opt.verified], t);
