@@ -12,7 +12,7 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - `lib/schema.ts` : tables. Appliqué automatiquement au démarrage : n'ajouter que des instructions rejouables (`if not exists`), jamais de suppression.
 - `lib/registries.ts` : projets de recherche (TRIGISTRY, MITRACURE), appelés « registres » dans le code mais jamais à l'écran, une couleur chacun dans `globals.css`. Champ `registries` de la fiche, réglé par les administrateurs seulement, hors de ce que l'auteur certifie.
 - `lib/auth.ts` : un compte par administrateur, invitations à usage unique. Le premier compte se crée seulement en local.
-- `lib/langs.ts` : emails dans la langue du pays de l'auteur (français, allemand, italien, espagnol, néerlandais, portugais), sinon anglais. La page auteur reste en anglais.
+- Emails toujours en anglais (choix de Samuel : l'envoi par langue a été essayé puis retiré).
 - `lib/orcid.ts` (choix), `lib/orcid-search.ts` (recherche) et `lib/orcid-fill.ts` (remplissage) : ORCID cherché par nom dans ORCID puis Crossref (articles). Rempli tout seul si l'établissement ou les publications en cardiologie concordent et qu'aucun homonyme ne peut être confondu, sinon proposé. Toujours modifiable à la main ; un ORCID effacé ne revient jamais tout seul. Seuls le prénom et le nom sont envoyés.
 - `lib/docs/` : documents Word et Excel.
 - `lib/backup.ts` : sauvegardes de la base (Réglages), chaque nuit par Vercel (`vercel.json`), gardées dans la table `backups`. Une nouvelle table importante doit être ajoutée à `TABLES`.
@@ -43,3 +43,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - 2026-12-30 : 110 investigateurs MITRACURE ajoutés en ligne (85 nouvelles fiches, 25 déjà dans TRIGISTRY), sans étude ni bouton d’import, en passant par une sauvegarde complétée puis restaurée (Réglages). Liens d’intérêt ajoutés, jamais retirés.
 - 2026-12-30 : « Registres » devient « Projets de recherche », « Type de centre » devient « Type de population par centre ». Filtres : seulement les pays présents dans le projet affiché, avec leur nombre. Emails selon le pays, avec un envoi par langue dans l'étude (onglet Envoi). ORCID sur les fiches, dans l'Excel et sur la page auteur (facultatif).
 - 2026-12-30 : recherche ORCID élargie aux publications (environ 3 fiches sur 4 remplies). Automatique à la création d'une fiche, plus un bouton « Chercher l'ORCID » pour les administrateurs.
+- 2026-12-31 : emails selon le pays retirés, tout repart en anglais comme avant.

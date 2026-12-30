@@ -1,5 +1,3 @@
-import { LANGS, type Lang } from "./langs.ts";
-
 export const MAIL_SUBJECT = "{collectif}: co-authorship confirmation";
 export const MAIL_BODY = `Dear friends and colleagues,
 
@@ -16,18 +14,19 @@ It takes about two minutes. We would like to thank you once again for your inval
 
 With best regards.`;
 
-export const fillMail = (s: string, v: { titre: string; collectif: string; lien: string }, lang: Lang = "en") =>
-  // Hors de l'anglais, une étude sans groupe donne « notre collaboration », sans nom.
-  (v.collectif || lang === "en" ? s : s.replace(/ ?\(?\{collectif\}\)?/g, "")).replaceAll("{titre}", v.titre).replaceAll("{collectif}", v.collectif || "our").replaceAll("{lien}", v.lien);
+export const fillMail = (s: string, v: { titre: string; collectif: string; lien: string }) =>
+  s.replaceAll("{titre}", v.titre).replaceAll("{collectif}", v.collectif || "our").replaceAll("{lien}", v.lien);
 
 export const maskEmail = (e: string) => e.replace(/^(.)[^@]*/, "$1•••");
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-/** Email envoyé à l'auteur quand il choisit son nom, dans la langue de son pays. */
-export function linkMail(v: { first: string; last: string; rank: string; title: string; collective: string; link: string; days: number }, lang: Lang = "en") {
-  const t = LANGS[lang].link, hello = t.hello(v), ask = v.title ? t.study(v.title) : t.profile, end = [t.days(v.days), t.ignore];
+/** Email en anglais, envoyé à l'auteur quand il choisit son nom. */
+export function linkMail(v: { name: string; title: string; collective: string; link: string; days: number }) {
+  const what = v.title ? `review your details and confirm your co-authorship of “${v.title}”` : "review and update your author profile";
+  const hello = `Dear ${v.name},`, ask = `Please use your personal link to ${what}.`;
+  const end = [`This link opens your own profile only and works for ${v.days} days. Please do not forward it.`, "If you did not ask for this email, you can ignore it."];
   return {
-    subject: v.title ? t.subject(v.collective) : t.subjectProfile,
+    subject: v.title ? `Your personal link${v.collective ? `: ${v.collective} manuscript` : " to a manuscript"}` : "Your personal link to your author profile",
     text: [hello, ask, v.link, ...end].join("\n\n"),
-    html: `<div lang="${lang}" style="font:16px/1.5 Arial,sans-serif;color:#1b2433;max-width:560px"><p>${esc(hello)}</p><p>${esc(ask)}</p><p style="margin:24px 0"><a href="${esc(v.link)}" style="background:#2447c4;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">${esc(t.open)}</a></p><p style="color:#5a6577;font-size:14px">${end.map(esc).join("<br>")}</p></div>`,
+    html: `<div style="font:16px/1.5 Arial,sans-serif;color:#1b2433;max-width:560px"><p>${esc(hello)}</p><p>${esc(ask)}</p><p style="margin:24px 0"><a href="${esc(v.link)}" style="background:#2447c4;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">Open my profile</a></p><p style="color:#5a6577;font-size:14px">${end.map(esc).join("<br>")}</p></div>`,
   };
 }

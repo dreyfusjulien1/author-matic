@@ -88,7 +88,7 @@ test("suggestions d'entreprises dès la première lettre", () => {
 
 test("lien personnel : adresse masquée et email en anglais", () => {
   assert.equal(maskEmail("bruno.essai@example.org"), "b•••@example.org");
-  const m = linkMail({ first: "", last: "Essai", rank: "Dr", title: "A <b>title</b>", collective: "DEMO", link: "https://example.org/a/abc", days: 30 });
+  const m = linkMail({ name: "Dr Essai", title: "A <b>title</b>", collective: "DEMO", link: "https://example.org/a/abc", days: 30 });
   assert.ok(m.text.includes("https://example.org/a/abc") && m.html.includes('href="https://example.org/a/abc"'));
   assert.ok(m.html.includes("&lt;b&gt;") && !m.html.includes("<b>"));
   assert.ok(!/[éèàù]/.test(m.text + m.subject));
