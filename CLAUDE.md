@@ -15,6 +15,8 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - Emails toujours en anglais (choix de Samuel : l'envoi par langue a été essayé puis retiré).
 - `lib/orcid.ts` (choix), `lib/orcid-search.ts` (recherche) et `lib/orcid-fill.ts` (remplissage) : ORCID cherché par nom dans ORCID puis Crossref (articles). Rempli tout seul si l'établissement ou les publications en cardiologie concordent et qu'aucun homonyme ne peut être confondu, sinon proposé. Toujours modifiable à la main ; un ORCID effacé ne revient jamais tout seul. Seuls le prénom et le nom sont envoyés.
 - `lib/docs/` : documents Word et Excel.
+- `lib/import/` : import d'un tableau (Excel, CSV ou texte collé), écran `/importer` (`components/Import.tsx`). `columns.ts` reconnaît les colonnes, `people.ts` les noms, `coi.ts` les liens d'intérêt, `match.ts` les personnes déjà présentes, `run.ts` enregistre tout ou rien. Un doute se demande ou se signale, jamais deviné en silence. Une fiche existante n'est jamais remplacée : seuls ses champs vides se complètent, sur demande.
+- Tuto d'importation : onglet « Tuto » (`components/ImportGuide.tsx`), captures et vidéo dans `public/tuto/`, personnes inventées. Si l'import change, mettre à jour le tuto et ses exemples (contrôlés dans `tests/import.test.ts`).
 - `lib/backup.ts` : sauvegardes de la base (Réglages), chaque nuit par Vercel (`vercel.json`), gardées dans la table `backups`. Une nouvelle table importante doit être ajoutée à `TABLES`.
 - En ligne : https://author-matic.vercel.app (Vercel et Neon sur les comptes de Julien, région Frankfurt). Republié à chaque envoi sur `main`.
 
@@ -44,3 +46,4 @@ Interface en français pour les administrateurs, page auteur en anglais. Peu de 
 - 2026-12-30 : « Registres » devient « Projets de recherche », « Type de centre » devient « Type de population par centre ». Filtres : seulement les pays présents dans le projet affiché, avec leur nombre. Emails selon le pays, avec un envoi par langue dans l'étude (onglet Envoi). ORCID sur les fiches, dans l'Excel et sur la page auteur (facultatif).
 - 2026-12-30 : recherche ORCID élargie aux publications (environ 3 fiches sur 4 remplies). Automatique à la création d'une fiche, plus un bouton « Chercher l'ORCID » pour les administrateurs.
 - 2026-12-31 : emails selon le pays retirés, tout repart en anglais comme avant.
+- 2026-12-31 : import d'un tableau en ligne, vers les collaborateurs, une nouvelle étude ou une étude existante, dans l'ordre du tableau et sans doublon. Onglet « Tuto » avec vidéo, exemples et modèle Excel à télécharger.

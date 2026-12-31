@@ -14,10 +14,12 @@ import { enroll, enrollFromStudy } from "@/lib/enroll.ts";
 import { cleanProfile, cleanWho } from "@/lib/validate.ts";
 import { lookup, type Answer } from "@/lib/orcid-search.ts";
 import { saveProfile, Stale } from "@/lib/save.ts";
-import { findOrcidQuietly } from "@/lib/orcid-fill.ts";
+import { findOrcidQuietly, findOrcidsQuietly } from "@/lib/orcid-fill.ts";
 import { BadBackup, mailCopy, makeBackup, restoreBackup } from "@/lib/backup.ts";
 import { MAIL_BODY, MAIL_SUBJECT } from "@/lib/mail.ts";
-import type { Change, ResponseStatus } from "@/lib/types.ts";
+import type { Change, Profile, ResponseStatus } from "@/lib/types.ts";
+import type { Layout } from "@/lib/import/columns.ts";
+import { importPeople, preview, recheck, type Checked, type Order, type Outcome, type Preview } from "@/lib/import/run.ts";
 
 const refresh = () => revalidatePath("/", "layout");
 const newToken = () => randomBytes(12).toString("base64url");
@@ -122,6 +124,27 @@ export async function saveAuthor(id: string | null, input: unknown, verified: bo
     if (e instanceof Stale) return { error: "Cette fiche a été modifiée entre-temps. Notez vos changements, puis rechargez la page pour partir de la dernière version." };
     console.error(e);
     return { error: "Enregistrement impossible. Vérifiez le nom et les liens d'intérêt." };
+  }
+}
+/** Import d'un tableau : d'abord un aperçu, qui n'enregistre rien. */
+export async function previewTable(rows: string[][], layout: Layout | null): Promise<Preview | null> {
+  await requireAdmin();
+  try { return await preview(rows, layout); } catch (e) { console.error("Aperçu du tableau :", e); return null; }
+}
+export async function recheckPeople(people: Profile[]): Promise<Checked[]> {
+  await requireAdmin();
+  return recheck(people);
+}
+export async function importTable(input: Order): Promise<Outcome | { error: string }> {
+  const me = await requireAdmin();
+  try {
+    const out = await importPeople(input, me.name);
+    if (out.created) after(() => findOrcidsQuietly());
+    refresh();
+    return out;
+  } catch (e) {
+    console.error("Import du tableau :", e);
+    return { error: "L’import n’a pas marché. Rien n’a été ajouté ni modifié." };
   }
 }
 export async function setRegistry(ids: string[], registry: string, on: boolean) {
